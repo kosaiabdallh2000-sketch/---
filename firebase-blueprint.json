@@ -1,0 +1,508 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered customer profile with West Bank contact details and order risk summary.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "emailVerified": { "type": "boolean" },
+        "phone": { "type": "string", "maxLength": 24 },
+        "authProvider": { "type": "string", "enum": ["password", "google"] },
+        "status": { "type": "string", "enum": ["active", "blocked"] },
+        "ordersCount": { "type": "integer" },
+        "totalSpentUsd": { "type": "number" },
+        "rejectedOrdersCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "email", "emailVerified", "authProvider", "status", "ordersCount", "totalSpentUsd", "rejectedOrdersCount", "createdAt", "updatedAt"]
+    },
+    "UserAddress": {
+      "title": "UserAddress",
+      "description": "Customer West Bank delivery address with landmark support.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "zoneId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "areaOrVillage": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "landmark": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "isDefault": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "label", "zoneId", "city", "areaOrVillage", "landmark", "phone", "isDefault", "createdAt", "updatedAt"]
+    },
+    "WishlistItem": {
+      "title": "WishlistItem",
+      "description": "Saved wishlist product reference for a customer.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "productId", "addedAt"]
+    },
+    "UserCart": {
+      "title": "UserCart",
+      "description": "Synchronized cart document for a registered customer.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "items": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "items", "updatedAt"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Authorized store staff member and RBAC role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "roleId": { "type": "string", "enum": ["super_admin", "admin", "product_manager", "order_manager", "customer_support", "marketing_manager"] },
+        "inviteId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "permissionsVersion": { "type": "integer" },
+        "mfaRequired": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "email", "roleId", "status", "permissionsVersion", "mfaRequired", "createdBy", "createdAt", "updatedAt"]
+    },
+    "StaffInvitation": {
+      "title": "StaffInvitation",
+      "description": "Closed employee invitation issued by Super Admin.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "roleId": { "type": "string", "enum": ["admin", "product_manager", "order_manager", "customer_support", "marketing_manager"] },
+        "inviteCode": { "type": "string", "minLength": 8, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "revoked", "expired"] },
+        "invitedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "fullName", "roleId", "inviteCode", "status", "invitedBy", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Hierarchical product category.",
+      "type": "object",
+      "properties": {
+        "nameAr": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "nameEn": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-z0-9\\-]+$" },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "sortOrder": { "type": "integer" },
+        "isActive": { "type": "boolean" },
+        "isDeleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nameAr", "nameEn", "slug", "sortOrder", "isActive", "isDeleted", "createdAt", "updatedAt"]
+    },
+    "Brand": {
+      "title": "Brand",
+      "description": "Store product brand.",
+      "type": "object",
+      "properties": {
+        "nameAr": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "nameEn": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-z0-9\\-]+$" },
+        "descriptionAr": { "type": "string", "maxLength": 400 },
+        "isActive": { "type": "boolean" },
+        "isDeleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nameAr", "nameEn", "slug", "isActive", "isDeleted", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Public storefront product catalog item (no wholesale cost fields).",
+      "type": "object",
+      "properties": {
+        "titleAr": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "titleEn": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 140, "pattern": "^[a-z0-9\\-]+$" },
+        "shortDescAr": { "type": "string", "maxLength": 300 },
+        "descriptionAr": { "type": "string", "maxLength": 4000 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandId": { "type": "string", "maxLength": 128 },
+        "images": { "type": "array" },
+        "colors": { "type": "array" },
+        "sizes": { "type": "array" },
+        "minPriceUsd": { "type": "number" },
+        "compareAtPriceUsd": { "type": "number" },
+        "inStock": { "type": "boolean" },
+        "totalStock": { "type": "integer" },
+        "ratingAvg": { "type": "number" },
+        "ratingCount": { "type": "integer" },
+        "salesCount": { "type": "integer" },
+        "featured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["draft", "active", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleAr", "titleEn", "slug", "shortDescAr", "descriptionAr", "categoryId", "images", "minPriceUsd", "inStock", "totalStock", "ratingAvg", "ratingCount", "salesCount", "featured", "status", "createdAt", "updatedAt"]
+    },
+    "ProductVariant": {
+      "title": "ProductVariant",
+      "description": "Purchasable SKU variant of a product.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "colorNameAr": { "type": "string", "maxLength": 60 },
+        "colorHex": { "type": "string", "maxLength": 20 },
+        "sizeLabel": { "type": "string", "maxLength": 40 },
+        "priceUsd": { "type": "number" },
+        "compareAtPriceUsd": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "sku", "titleAr", "priceUsd", "isActive", "createdAt", "updatedAt"]
+    },
+    "Inventory": {
+      "title": "Inventory",
+      "description": "Atomic stock tracking per product variant.",
+      "type": "object",
+      "properties": {
+        "variantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "qtyOnHand": { "type": "integer" },
+        "lowStockThreshold": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["variantId", "productId", "sku", "qtyOnHand", "lowStockThreshold", "updatedAt"]
+    },
+    "ProductCost": {
+      "title": "ProductCost",
+      "description": "Confidential wholesale unit cost for gross profit calculation (staff only).",
+      "type": "object",
+      "properties": {
+        "variantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "unitCostUsd": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["variantId", "productId", "unitCostUsd", "updatedAt"]
+    },
+    "InventoryMovement": {
+      "title": "InventoryMovement",
+      "description": "Append-only ledger of all stock changes.",
+      "type": "object",
+      "properties": {
+        "variantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "type": { "type": "string", "enum": ["purchase_restock", "order_deduct", "order_cancel_restore", "return_restore", "manual_adjust", "damage"] },
+        "qtyDelta": { "type": "integer" },
+        "qtyBefore": { "type": "integer" },
+        "qtyAfter": { "type": "integer" },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 300 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["variantId", "productId", "sku", "type", "qtyDelta", "qtyBefore", "qtyAfter", "note", "actorUid", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Immutable customer or guest order with price and address snapshots.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "trackingLookupId": { "type": "string", "minLength": 12, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isGuest": { "type": "boolean" },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerSnapshot": { "type": "object" },
+        "shippingAddressSnapshot": { "type": "object" },
+        "items": { "type": "array" },
+        "productIds": { "type": "array" },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "usdToIlsRateSnapshot": { "type": "number" },
+        "subtotalUsd": { "type": "number" },
+        "discountUsd": { "type": "number" },
+        "couponCode": { "type": "string", "maxLength": 40 },
+        "shippingFeeUsd": { "type": "number" },
+        "grandTotalUsd": { "type": "number" },
+        "estimatedTotalIls": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cod", "bank_transfer"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "pending_verification", "paid", "refunded"] },
+        "paymentReference": { "type": "string", "maxLength": 200 },
+        "orderStatus": { "type": "string", "enum": ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled", "returned"] },
+        "idempotencyKey": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderNumber", "trackingLookupId", "isGuest", "customerSnapshot", "shippingAddressSnapshot", "items", "productIds", "currency", "usdToIlsRateSnapshot", "subtotalUsd", "discountUsd", "shippingFeeUsd", "grandTotalUsd", "estimatedTotalIls", "paymentMethod", "paymentStatus", "orderStatus", "idempotencyKey", "createdAt", "updatedAt"]
+    },
+    "OrderTracking": {
+      "title": "OrderTracking",
+      "description": "Zero-PII order status projection keyed by non-enumerable lookup hash.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "orderStatus": { "type": "string", "enum": ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled", "returned"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "pending_verification", "paid", "refunded"] },
+        "zoneNameAr": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "grandTotalUsd": { "type": "number" },
+        "estimatedTotalIls": { "type": "number" },
+        "itemCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "orderNumber", "orderStatus", "paymentStatus", "zoneNameAr", "grandTotalUsd", "estimatedTotalIls", "itemCount", "createdAt", "updatedAt"]
+    },
+    "OrderFinancial": {
+      "title": "OrderFinancial",
+      "description": "Confidential per-order cost and gross profit ledger (staff only).",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "totalCostUsd": { "type": "number" },
+        "netProductRevenueUsd": { "type": "number" },
+        "grossProfitUsd": { "type": "number" },
+        "refundedAmountUsd": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "totalCostUsd", "netProductRevenueUsd", "grossProfitUsd", "refundedAmountUsd", "createdAt", "updatedAt"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Promotional discount coupon.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[A-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["percent", "fixed_usd"] },
+        "value": { "type": "number" },
+        "minOrderUsd": { "type": "number" },
+        "maxDiscountUsd": { "type": "number" },
+        "usageLimitTotal": { "type": "integer" },
+        "usageCountTotal": { "type": "integer" },
+        "isActive": { "type": "boolean" },
+        "isDeleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "type", "value", "minOrderUsd", "usageLimitTotal", "usageCountTotal", "isActive", "isDeleted", "createdAt", "updatedAt"]
+    },
+    "Promotion": {
+      "title": "Promotion",
+      "description": "Storefront banner and promotional campaign.",
+      "type": "object",
+      "properties": {
+        "titleAr": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "subtitleAr": { "type": "string", "maxLength": 240 },
+        "targetUrl": { "type": "string", "maxLength": 200 },
+        "placement": { "type": "string", "enum": ["top_bar", "hero", "mid_banner"] },
+        "sortOrder": { "type": "integer" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleAr", "placement", "sortOrder", "isActive", "createdAt", "updatedAt"]
+    },
+    "ShippingZone": {
+      "title": "ShippingZone",
+      "description": "West Bank and Palestine delivery zone fee configuration.",
+      "type": "object",
+      "properties": {
+        "nameAr": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "nameEn": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "regionGroup": { "type": "string", "enum": ["west_bank_cities", "west_bank_villages", "jerusalem", "other"] },
+        "feeUsd": { "type": "number" },
+        "freeShippingThresholdUsd": { "type": "number" },
+        "estimatedDaysTextAr": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nameAr", "nameEn", "regionGroup", "feeUsd", "estimatedDaysTextAr", "isActive", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer product review.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string", "minLength": 3, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "userId", "authorName", "rating", "comment", "status", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative audit trail.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "format": "email", "maxLength": 180 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "resourceType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "resourceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summaryAr": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "actorRole", "action", "resourceType", "resourceId", "summaryAr", "createdAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Global store configuration including West Bank exchange rate and policies.",
+      "type": "object",
+      "properties": {
+        "storeNameAr": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "storeNameEn": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "contactPhone": { "type": "string", "maxLength": 30 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "contactEmail": { "type": "string", "format": "email", "maxLength": 180 },
+        "baseCurrency": { "type": "string", "enum": ["USD"] },
+        "usdToIlsRate": { "type": "number" },
+        "codEnabled": { "type": "boolean" },
+        "bankTransferEnabled": { "type": "boolean" },
+        "bankDetailsAr": { "type": "string", "maxLength": 600 },
+        "maxGuestCodUsd": { "type": "number" },
+        "aboutAr": { "type": "string", "maxLength": 2500 },
+        "privacyAr": { "type": "string", "maxLength": 2500 },
+        "termsAr": { "type": "string", "maxLength": 2500 },
+        "returnPolicyAr": { "type": "string", "maxLength": 2500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeNameAr", "storeNameEn", "contactPhone", "whatsappNumber", "contactEmail", "baseCurrency", "usdToIlsRate", "codEnabled", "bankTransferEnabled", "maxGuestCodUsd", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification for staff or customer.",
+      "type": "object",
+      "properties": {
+        "recipientType": { "type": "string", "enum": ["staff", "user"] },
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "titleAr": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "bodyAr": { "type": "string", "maxLength": 400 },
+        "linkUrl": { "type": "string", "maxLength": 200 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientType", "recipientId", "titleAr", "bodyAr", "isRead", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Registered customer profiles (strictly owner or admin read)."
+    },
+    "/users/{userId}/addresses/{addressId}": {
+      "schema": { "$ref": "#/entities/UserAddress" },
+      "description": "Customer West Bank delivery addresses."
+    },
+    "/users/{userId}/wishlist/{productId}": {
+      "schema": { "$ref": "#/entities/WishlistItem" },
+      "description": "Customer saved wishlist products."
+    },
+    "/users/{userId}/cart/{cartId}": {
+      "schema": { "$ref": "#/entities/UserCart" },
+      "description": "Customer persisted shopping cart."
+    },
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Active and suspended staff RBAC assignments."
+    },
+    "/staff_invitations/{inviteId}": {
+      "schema": { "$ref": "#/entities/StaffInvitation" },
+      "description": "Closed employee invitations managed by Super Admin."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Store product categories."
+    },
+    "/brands/{brandId}": {
+      "schema": { "$ref": "#/entities/Brand" },
+      "description": "Store brands."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public storefront product catalog."
+    },
+    "/product_variants/{variantId}": {
+      "schema": { "$ref": "#/entities/ProductVariant" },
+      "description": "Product SKU variants."
+    },
+    "/inventory/{variantId}": {
+      "schema": { "$ref": "#/entities/Inventory" },
+      "description": "Atomic per-variant stock quantities."
+    },
+    "/product_costs/{variantId}": {
+      "schema": { "$ref": "#/entities/ProductCost" },
+      "description": "Confidential wholesale unit costs (staff only)."
+    },
+    "/inventory_movements/{movementId}": {
+      "schema": { "$ref": "#/entities/InventoryMovement" },
+      "description": "Append-only stock movement ledger."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer and guest orders with immutable price snapshots."
+    },
+    "/order_tracking/{trackingLookupId}": {
+      "schema": { "$ref": "#/entities/OrderTracking" },
+      "description": "Zero-PII order status lookup keyed by hashed tracking token and phone suffix."
+    },
+    "/order_financials/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderFinancial" },
+      "description": "Confidential per-order cost and profit data (staff only)."
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Promotional discount coupons."
+    },
+    "/promotions/{promoId}": {
+      "schema": { "$ref": "#/entities/Promotion" },
+      "description": "Storefront banners and promotional blocks."
+    },
+    "/shipping_zones/{zoneId}": {
+      "schema": { "$ref": "#/entities/ShippingZone" },
+      "description": "West Bank shipping zones and delivery fees."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Product customer reviews."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit log of sensitive staff operations."
+    },
+    "/store_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Global store settings, USD/ILS guidance rate, and policies."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "In-app notifications for staff and customers."
+    }
+  }
+}
