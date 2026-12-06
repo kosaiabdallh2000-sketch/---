@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Check,
+  Globe,
   Heart,
   Minus,
   Plus,
@@ -15,7 +16,14 @@ import { useCatalog } from '../context/CatalogContext';
 import { useLocale } from '../context/LocaleContext';
 import { DEMO_COUPONS } from '../data/demoCatalog';
 import { calculateOrderTotals, formatIls, formatUsd } from '../lib/commerce';
-import { getBrandName, getCategoryName, getProductTitle, getZoneName } from '../lib/i18n';
+import {
+  getBrandName,
+  getCategoryName,
+  getProductTitle,
+  getZoneEstimatedDays,
+  getZoneName,
+  pickDefaultZoneForCountry,
+} from '../lib/i18n';
 import {
   fetchApprovedReviews,
   submitProductReview,
@@ -34,7 +42,7 @@ export function ProductDetailPage({
   onNavigate: (path: string) => void;
 }) {
   const { user, profile } = useAuth();
-  const { lang, t } = useLocale();
+  const { lang, t, geo } = useLocale();
   const {
     products,
     variants,
@@ -113,10 +121,11 @@ export function ProductDetailPage({
   }, [availableColors, availableSizes, selectedColor, selectedSize]);
 
   useEffect(() => {
-    if (!selectedZoneId && zones[0]) {
-      setSelectedZoneId(zones[0].id);
+    if (!selectedZoneId && zones.length > 0) {
+      const preferred = pickDefaultZoneForCountry(zones, geo?.countryCode);
+      if (preferred) setSelectedZoneId(preferred.id);
     }
-  }, [zones, selectedZoneId]);
+  }, [zones, selectedZoneId, geo?.countryCode]);
 
   useEffect(() => {
     if (appliedCouponCode && !appliedCoupon) {
@@ -326,16 +335,21 @@ export function ProductDetailPage({
           <div className="bg-white border border-[#E6E4EE] rounded-xl p-5 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Truck className="w-4 h-4 text-[#5B148C]" />
+                <Globe className="w-4 h-4 text-[#5B148C]" />
                 <h2 className="text-sm font-bold text-[#15111E]">
                   {t.product.deliveryTitle}
                 </h2>
               </div>
               {selectedZone && (
                 <span className="text-xs font-mono font-semibold text-[#5B148C]">
-                  {selectedZone.estimatedDaysTextAr}
+                  {getZoneEstimatedDays(selectedZone, lang)}
                 </span>
               )}
+            </div>
+
+            <div className="flex items-start gap-2.5 rounded-lg bg-[#F3F2F7] border border-[#E6E4EE] px-3 py-2.5 text-xs text-[#15111E] leading-relaxed">
+              <Truck className="w-4 h-4 text-[#5B148C] shrink-0 mt-0.5" />
+              <p>{t.product.shippingNotice}</p>
             </div>
 
             <div>
@@ -349,7 +363,7 @@ export function ProductDetailPage({
               >
                 {zones.map((z) => (
                   <option key={z.id} value={z.id}>
-                    {getZoneName(z, lang)} — {formatUsd(z.feeUsd)} ({z.estimatedDaysTextAr})
+                    {getZoneName(z, lang)} — {formatUsd(z.feeUsd)} ({getZoneEstimatedDays(z, lang)})
                   </option>
                 ))}
               </select>

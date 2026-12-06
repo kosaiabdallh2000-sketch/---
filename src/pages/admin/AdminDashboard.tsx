@@ -69,6 +69,7 @@ import {
 } from '../../services/adminService';
 import { useStore } from '../../store/useStore';
 import {
+  BOOTSTRAP_ADMIN_EMAIL,
   ORDER_STATUS_LABELS_AR,
   ROLE_LABELS_AR,
   type AuditLogRecord,
@@ -336,7 +337,7 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
       const created = await seedInitialStoreCatalog(employee);
       pushToast(
         'success',
-        created ? 'تمت تهيئة الكتالوج ومناطق الضفة الغربية بنجاح.' : 'البيانات مهيأة مسبقاً.'
+        created ? 'تمت تهيئة الكتالوج ومناطق الشحن العالمية بنجاح.' : 'البيانات مهيأة مسبقاً.'
       );
       await Promise.all([loadAll(), refreshCatalog()]);
     } catch (err) {
@@ -367,6 +368,33 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
     a.click();
     URL.revokeObjectURL(url);
     pushToast('success', 'تم تصدير تقرير الطلبات بصيغة CSV.');
+  };
+
+  const isSuperAdminOwner = Boolean(user?.emailVerified && user.email === BOOTSTRAP_ADMIN_EMAIL);
+
+  const handleDownloadProjectZip = async () => {
+    if (!user) return;
+    try {
+      pushToast('info', 'جاري تجهيز الملف المضغوط للموقع...');
+      const token = await user.getIdToken();
+      const res = await fetch('/api/admin/export-project', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(err.error || 'تعذر تنزيل الملف المضغوط.');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `eileen-store-project-${new Date().toISOString().slice(0, 10)}.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+      pushToast('success', 'تم تنزيل الموقع كاملاً بصيغة ZIP بنجاح.');
+    } catch (err) {
+      pushToast('error', err instanceof Error ? err.message : 'تعذر تنزيل الملف المضغوط.');
+    }
   };
 
   return (
@@ -467,6 +495,16 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
             </div>
           </div>
           <div className="flex items-center gap-3">
+            {isSuperAdminOwner && (
+              <button
+                type="button"
+                onClick={handleDownloadProjectZip}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#5B148C] text-xs font-semibold whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>تنزيل الموقع ZIP</span>
+              </button>
+            )}
             {products.length === 0 && employee.roleId === 'super_admin' && (
               <button
                 type="button"
@@ -1359,7 +1397,7 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
               {tab === 'shipping' && (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                   <div className="lg:col-span-6 bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-4">
-                    <h2 className="font-display text-base font-bold">مناطق التوصيل في الضفة الغربية</h2>
+                    <h2 className="font-display text-base font-bold">مناطق ووجهات الشحن العالمية</h2>
                     <div className="divide-y divide-[#E2E8F0] text-xs">
                       {zones.map((z) => (
                         <div key={z.id} className="py-3 flex items-center justify-between gap-3">
@@ -1521,7 +1559,7 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
                       <div className="flex justify-between"><span>المبالغ المستردة</span><span className="font-mono tabular-nums text-red-700">{formatUsd(metrics.refundedUsd)}</span></div>
                     </div>
                     <div className="border border-[#E2E8F0] rounded-lg p-4 space-y-2">
-                      <p className="font-bold">التوزيع حسب مناطق الضفة الغربية</p>
+                      <p className="font-bold">التوزيع حسب وجهات الشحن</p>
                       {zones.map((z) => {
                         const zoneOrders = orders.filter((o) => o.shippingAddressSnapshot.zoneId === z.id);
                         return (

@@ -1,17 +1,29 @@
-import React, { useState } from 'react';
-import { Minus, Plus, Trash2, ArrowLeft } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Minus, Plus, Trash2, ArrowLeft, Globe } from 'lucide-react';
 import { useCatalog } from '../context/CatalogContext';
 import { useLocale } from '../context/LocaleContext';
 import { calculateShippingFee, formatIls, formatUsd } from '../lib/commerce';
-import { getProductTitle, getZoneName } from '../lib/i18n';
+import {
+  getProductTitle,
+  getZoneEstimatedDays,
+  getZoneName,
+  pickDefaultZoneForCountry,
+} from '../lib/i18n';
 import { useStore } from '../store/useStore';
 import { EmptyState, StoreImage } from '../components/UiPrimitives';
 
 export function CartPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   const { products, zones, settings } = useCatalog();
-  const { lang, t } = useLocale();
+  const { lang, t, geo } = useLocale();
   const { cart, updateCartQty, removeFromCart } = useStore();
-  const [previewZoneId, setPreviewZoneId] = useState(zones[0]?.id || '');
+  const [previewZoneId, setPreviewZoneId] = useState('');
+
+  useEffect(() => {
+    if (!previewZoneId && zones.length > 0) {
+      const preferred = pickDefaultZoneForCountry(zones, geo?.countryCode);
+      if (preferred) setPreviewZoneId(preferred.id);
+    }
+  }, [zones, previewZoneId, geo?.countryCode]);
 
   const subtotalUsd = cart.reduce((s, i) => s + i.priceUsd * i.quantity, 0);
   const selectedZone = zones.find((z) => z.id === previewZoneId) || zones[0] || null;
@@ -95,6 +107,11 @@ export function CartPage({ onNavigate }: { onNavigate: (path: string) => void })
         <div className="lg:col-span-4 bg-white border border-[#E6E4EE] rounded-xl p-6 space-y-4">
           <h2 className="font-display text-lg font-bold text-[#15111E]">{t.cart.orderSummary}</h2>
 
+          <div className="flex items-start gap-2.5 rounded-lg bg-[#F3F2F7] border border-[#E6E4EE] px-3 py-2.5 text-xs text-[#15111E] leading-relaxed">
+            <Globe className="w-4 h-4 text-[#5B148C] shrink-0 mt-0.5" />
+            <p>{t.product.shippingNotice}</p>
+          </div>
+
           {zones.length > 0 && (
             <div>
               <label className="block text-xs font-semibold text-[#5A546B] mb-1">
@@ -107,7 +124,7 @@ export function CartPage({ onNavigate }: { onNavigate: (path: string) => void })
               >
                 {zones.map((z) => (
                   <option key={z.id} value={z.id}>
-                    {getZoneName(z, lang)} ({formatUsd(z.feeUsd)})
+                    {getZoneName(z, lang)} ({formatUsd(z.feeUsd)} · {getZoneEstimatedDays(z, lang)})
                   </option>
                 ))}
               </select>

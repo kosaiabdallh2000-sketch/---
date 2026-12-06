@@ -9,7 +9,7 @@ import {
   formatUsd,
   isValidPalestinianOrIntlPhone,
 } from '../lib/commerce';
-import { getProductTitle, getZoneName } from '../lib/i18n';
+import { getProductTitle, getZoneEstimatedDays, getZoneName, pickDefaultZoneForCountry } from '../lib/i18n';
 import {
   fetchMyAddresses,
   placeOrderTransactional,
@@ -37,14 +37,14 @@ export function CheckoutPage({
 }) {
   const { user, profile, loginWithGoogle } = useAuth();
   const { products, zones, settings, isUsingDemoCatalog, refreshCatalog } = useCatalog();
-  const { lang, t } = useLocale();
+  const { lang, t, geo } = useLocale();
   const { cart, appliedCouponCode, setAppliedCouponCode, clearCart, pushToast } = useStore();
 
   const [savedAddresses, setSavedAddresses] = useState<UserAddress[]>([]);
   const [fullName, setFullName] = useState(profile?.fullName || '');
   const [email, setEmail] = useState(profile?.email || '');
   const [phone, setPhone] = useState(profile?.phone || '');
-  const [zoneId, setZoneId] = useState(zones[0]?.id || '');
+  const [zoneId, setZoneId] = useState('');
   const [city, setCity] = useState('');
   const [areaOrVillage, setAreaOrVillage] = useState('');
   const [landmark, setLandmark] = useState('');
@@ -67,9 +67,10 @@ export function CheckoutPage({
 
   useEffect(() => {
     if (!zoneId && zones.length > 0) {
-      setZoneId(zones[0].id);
+      const preferred = pickDefaultZoneForCountry(zones, geo?.countryCode);
+      if (preferred) setZoneId(preferred.id);
     }
-  }, [zones, zoneId]);
+  }, [zones, zoneId, geo?.countryCode]);
 
   useEffect(() => {
     if (user) {
@@ -323,7 +324,7 @@ export function CheckoutPage({
                 >
                   {zones.map((z) => (
                     <option key={z.id} value={z.id}>
-                      {getZoneName(z, lang)} — {formatUsd(z.feeUsd)}
+                      {getZoneName(z, lang)} — {formatUsd(z.feeUsd)} ({getZoneEstimatedDays(z, lang)})
                     </option>
                   ))}
                 </select>

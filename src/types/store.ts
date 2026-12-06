@@ -119,10 +119,19 @@ export interface ShippingZone {
   id: string;
   nameAr: string;
   nameEn: string;
-  regionGroup: 'west_bank_cities' | 'west_bank_villages' | 'jerusalem' | 'other';
+  regionGroup:
+    | 'west_bank_cities'
+    | 'west_bank_villages'
+    | 'jerusalem'
+    | 'middle_east'
+    | 'europe'
+    | 'americas'
+    | 'international'
+    | 'other';
   feeUsd: number;
   freeShippingThresholdUsd?: number | null;
   estimatedDaysTextAr: string;
+  estimatedDaysTextEn?: string;
   isActive: boolean;
 }
 

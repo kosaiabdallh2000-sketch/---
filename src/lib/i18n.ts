@@ -91,6 +91,7 @@ export interface StoreTranslations {
     deliveryPolicyLabel: string;
     freeAbove: string;
     codOrBank: string;
+    shippingNotice: string;
     colorsAvailable: string;
     sizesAvailable: string;
     quantity: string;
@@ -280,9 +281,17 @@ export interface StoreTranslations {
     privacyTitle: string;
     termsTitle: string;
     returnsTitle: string;
+    shippingTitle: string;
+    shippingFaqTitle: string;
+    shippingFaqParagraph: string;
+    aboutFallback: string;
+    privacyFallback: string;
+    termsFallback: string;
+    returnsFallback: string;
   };
   footer: {
     tagline: string;
+    worldwideBadge: string;
     shopCol: string;
     policiesCol: string;
     contactCol: string;
@@ -291,6 +300,7 @@ export interface StoreTranslations {
     trackOrder: string;
     wishlist: string;
     about: string;
+    shipping: string;
     returns: string;
     privacy: string;
     terms: string;
@@ -336,16 +346,16 @@ const AR_DICT: StoreTranslations = {
     viewAllResultsPrefix: 'عرض جميع النتائج لـ',
   },
   home: {
-    heroKicker: 'فلسطين · توصيل لكافة مدن وقرى الضفة الغربية',
+    heroKicker: 'شحن دولي سريع · التوصيل لكافة أنحاء العالم 🌍',
     heroTitle: 'اختيارات إيلين الموسمية للذوق الرفيع',
     heroSubtitle:
-      'تسوق تشكيلة مختارة من الحقائب، العطور، الصوتيات، ومستلزمات المنزل بتسعير شفاف بالدولار وتوصيل مضمون مع الدفع عند الاستلام.',
+      'تسوق تشكيلة مختارة من الحقائب، العطور، الصوتيات، ومستلزمات المنزل بتسعير شفاف بالدولار وتوصيل سريع ومضمون لكافة أنحاء العالم.',
     browseProducts: 'تصفح المنتجات',
     trackYourOrder: 'تتبع طلبك',
-    trustDeliveryTitle: 'توصيل لكافة الضفة الغربية',
-    trustDeliveryDesc: 'المدن والقرى والمخيمات والقدس',
-    trustCodTitle: 'الدفع عند الاستلام',
-    trustCodDesc: 'بالدولار أو المعادل الاسترشادي بالشيكل',
+    trustDeliveryTitle: 'التوصيل لكافة أنحاء العالم',
+    trustDeliveryDesc: 'شحن سريع وموثوق لجميع الدول والوجهات',
+    trustCodTitle: 'خيارات دفع مرنة',
+    trustCodDesc: 'الدفع عند الاستلام أو عبر التحويل البنكي',
     trustSafeTitle: 'شراء آمن كضيف أو مسجل',
     trustSafeDesc: 'دخول سريع عبر Google أو البريد',
     trustReturnsTitle: 'سياسة استبدال واضحة',
@@ -355,18 +365,18 @@ const AR_DICT: StoreTranslations = {
     allTab: 'الكل',
     emptyAdminTitle: 'لم يتم تفعيل كتالوج المتجر بعد',
     emptyUserTitle: 'تشكيلتنا قيد التجهيز حالياً',
-    emptyAdminDesc: 'يمكنك تهيئة الكتالوج الحقيقي ومناطق التوصيل مباشرة من لوحة الإدارة.',
+    emptyAdminDesc: 'يمكنك تهيئة الكتالوج الحقيقي ومناطق الشحن العالمية مباشرة من لوحة الإدارة.',
     emptyUserDesc: 'نعمل على تجهيز المنتجات للعرض قريباً. يمكنك تسجيل الدخول لمتابعة حسابك.',
     emptyAdminCta: 'تهيئة الكتالوج من لوحة الإدارة',
     emptyUserCta: 'تسجيل الدخول',
     emptyCatTitle: 'لا توجد منتجات في هذا التصنيف حالياً',
     emptyCatDesc: 'يمكنك تصفح كافة المنتجات أو اختيار تصنيف آخر.',
     viewAllProducts: 'عرض كافة المنتجات',
-    promiseTitle: 'تجربة تسوق واضحة ومباشرة للسوق الفلسطيني',
+    promiseTitle: 'تجربة تسوق عالمية واضحة وموثوقة',
     promiseDesc:
-      'نحفظ لك لقطة كاملة من تفاصيل طلبك وسعره وقت الشراء، مع إمكانية متابعة حالة التجهيز والتوصيل خطوة بخطوة سواء بحسابك أو كضيف.',
+      'نحفظ لك لقطة كاملة من تفاصيل طلبك وسعره وقت الشراء، مع شحن موثوق لكافة أنحاء العالم وإمكانية متابعة حالة التجهيز والتوصيل خطوة بخطوة.',
     contactUs: 'تواصل معنا',
-    promoBanner: 'توصيل سريع لكافة مدن وقرى الضفة الغربية · استخدم كود EILEEN10 لخصم 10%',
+    promoBanner: 'شحن وتوصيل إلى كافة أنحاء العالم 🌍',
   },
   product: {
     inStock: 'متوفر',
@@ -381,13 +391,15 @@ const AR_DICT: StoreTranslations = {
     notFoundTitle: 'المنتج غير موجود',
     notFoundDesc: 'ربما تم أرشفة هذا المنتج أو تغيير رابطه.',
     backToProducts: 'العودة للمنتجات',
-    deliveryTitle: 'التوصيل لمناطق الضفة الغربية',
-    deliverySelectLabel: 'اختر منطقتك لحساب رسوم ومدة التوصيل:',
-    deliveryCostLabel: 'تكلفة التوصيل لهذا الطلب:',
-    freeShipping: 'توصيل مجاني',
-    deliveryPolicyLabel: 'التوصيل المجاني ووسائل الدفع:',
+    deliveryTitle: 'التوصيل لكافة أنحاء العالم',
+    deliverySelectLabel: 'اختر وجهتك لحساب تكلفة ومدة الشحن:',
+    deliveryCostLabel: 'تكلفة الشحن لهذا الطلب:',
+    freeShipping: 'شحن مجاني',
+    deliveryPolicyLabel: 'الشحن المجاني ووسائل الدفع:',
     freeAbove: 'مجاني فوق',
     codOrBank: 'الدفع عند الاستلام أو تحويل بنكي',
+    shippingNotice:
+      'نوفر خدمة التوصيل السريع إلى كافة أنحاء العالم، مع عرض تفاصيل وتكلفة الشحن بوضوح قبل تأكيد الطلب.',
     colorsAvailable: 'الألوان المتاحة',
     sizesAvailable: 'المقاسات / الخيارات',
     quantity: 'الكمية:',
@@ -446,8 +458,8 @@ const AR_DICT: StoreTranslations = {
     viewCart: 'عرض السلة',
     checkout: 'إتمام الطلب',
     orderSummary: 'ملخص الطلب',
-    zonePreviewLabel: 'تقدير رسوم التوصيل (الضفة الغربية)',
-    estimatedShipping: 'التوصيل التقديري',
+    zonePreviewLabel: 'تقدير رسوم الشحن (كافة أنحاء العالم)',
+    estimatedShipping: 'الشحن التقديري',
     estimatedTotal: 'الإجمالي التقديري',
     continueCheckout: 'متابعة لإتمام الطلب',
     remove: 'إزالة',
@@ -459,13 +471,13 @@ const AR_DICT: StoreTranslations = {
     quickGoogle: 'دخول سريع عبر Google',
     loginOrRegister: 'تسجيل الدخول / حساب جديد',
     savedAddresses: 'عناويني المحفوظة',
-    recipientSection: 'بيانات المستلم وعنوان التوصيل (الضفة الغربية)',
+    recipientSection: 'بيانات المستلم وعنوان التوصيل العالمي',
     fullName: 'الاسم الكامل *',
     phone: 'رقم الهاتف / واتساب *',
     email: 'البريد الإلكتروني (لإشعارات الطلب)',
-    zone: 'منطقة التوصيل *',
-    city: 'المدينة / المحافظة *',
-    area: 'الحي / البلدة / المخيم *',
+    zone: 'الوجهة / منطقة الشحن *',
+    city: 'المدينة / الولاية *',
+    area: 'الحي / الشارع / الرمز البريدي *',
     landmark: 'أقرب معلم واضح *',
     paymentTitle: 'طريقة الدفع',
     cod: 'الدفع عند الاستلام (COD)',
@@ -540,7 +552,7 @@ const AR_DICT: StoreTranslations = {
   },
   account: {
     signInTitle: 'يرجى تسجيل الدخول للوصول لحسابك',
-    signInDesc: 'يمكنك متابعة طلباتك وإدارة عناوين التوصيل في الضفة الغربية بعد تسجيل الدخول.',
+    signInDesc: 'يمكنك متابعة طلباتك وإدارة عناوين التوصيل الخاصة بك حول العالم بعد تسجيل الدخول.',
     logout: 'تسجيل الخروج',
     verifiedEmail: 'بريد مؤكد',
     sendVerification: 'إرسال رابط تأكيد البريد',
@@ -549,7 +561,7 @@ const AR_DICT: StoreTranslations = {
     profileTab: 'الملف الشخصي',
     loadingOrders: 'جاري تحميل طلباتك...',
     noOrdersTitle: 'لم تقم بأي طلبات بعد',
-    noOrdersDesc: 'تصفح منتجاتنا واطلب بسهولة مع التوصيل السريع في الضفة الغربية.',
+    noOrdersDesc: 'تصفح منتجاتنا واطلب بسهولة مع التوصيل السريع لكافة أنحاء العالم.',
     browseStore: 'تصفح المتجر',
     cancelOrder: 'إلغاء الطلب',
     total: 'الإجمالي',
@@ -568,7 +580,7 @@ const AR_DICT: StoreTranslations = {
   },
   info: {
     contactTitle: 'تواصل مع',
-    contactSubtitle: 'فريق خدمة العملاء جاهز للرد على استفساراتكم حول الطلبات والتوصيل في الضفة الغربية.',
+    contactSubtitle: 'فريق خدمة العملاء جاهز للرد على استفساراتكم حول الطلبات والشحن لكافة أنحاء العالم.',
     phoneTitle: 'الهاتف والواتساب المباشر',
     whatsappAction: 'مراسلة عبر واتساب',
     emailTitle: 'البريد الإلكتروني الرسمي',
@@ -577,9 +589,22 @@ const AR_DICT: StoreTranslations = {
     privacyTitle: 'سياسة الخصوصية',
     termsTitle: 'الشروط والأحكام',
     returnsTitle: 'سياسة الاستبدال والاسترجاع',
+    shippingTitle: 'سياسة الشحن والأسئلة الشائعة',
+    shippingFaqTitle: 'الشحن والتوصيل — الأسئلة الشائعة',
+    shippingFaqParagraph:
+      'خدمة الشحن متاحة لجميع دول العالم دون استثناء، وتتحدد مدة التوصيل وتكلفة الشحن بدقة حسب الوجهة المختارة، مع عرض كافة التفاصيل بوضوح في صفحة المنتج وسلة التسوق قبل تأكيد الطلب.',
+    aboutFallback:
+      'متجر إيلين منصة تجارة إلكترونية متعددة المنتجات توفر تشكيلة منتقاة بتسعير شفاف بالدولار وتوصيل سريع وموثوق لكافة أنحاء العالم.',
+    privacyFallback:
+      'نحترم خصوصية بيانات عملائنا ولا نشاركها مع أي جهة إلا لغرض إتمام الشحن وتوصيل الطلبات.',
+    termsFallback:
+      'الأسعار معتمدة بالدولار الأمريكي مع توضيح تكلفة الشحن حسب الوجهة المختارة وقبل تأكيد الطلب.',
+    returnsFallback:
+      'يمكن طلب الاستبدال أو الاسترجاع خلال 7 أيام من الاستلام بشرط بقاء المنتج بحالته الأصلية.',
   },
   footer: {
-    tagline: 'تسوق منتجات أصلية مختارة للسوق الفلسطيني مع توصيل لكافة مناطق الضفة الغربية وخيارات دفع مرنة.',
+    tagline: 'تسوق منتجات أصلية مختارة بتسعير شفاف بالدولار مع خدمة التوصيل لكافة أنحاء العالم وخيارات دفع مرنة.',
+    worldwideBadge: 'التوصيل لكافة أنحاء العالم 🌍',
     shopCol: 'التسوق',
     policiesCol: 'المعلومات والسياسات',
     contactCol: 'التواصل والدعم',
@@ -588,11 +613,12 @@ const AR_DICT: StoreTranslations = {
     trackOrder: 'تتبع الطلب',
     wishlist: 'قائمة المفضلة',
     about: 'من نحن',
+    shipping: 'سياسة الشحن والأسئلة الشائعة',
     returns: 'سياسة الاستبدال والاسترجاع',
     privacy: 'سياسة الخصوصية',
     terms: 'الشروط والأحكام',
     rights: 'جميع الحقوق محفوظة.',
-    currencyNote: 'العملة الأساسية: USD ($) · الضفة الغربية',
+    currencyNote: 'العملة الأساسية: USD ($) · التوصيل لكافة أنحاء العالم',
   },
   offline: {
     banner: 'انقطع الاتصال بالإنترنت. يرجى التحقق من الشبكة لإتمام الطلب أو تحديث المخزون.',
@@ -641,16 +667,16 @@ const EN_DICT: StoreTranslations = {
     viewAllResultsPrefix: 'View all results for',
   },
   home: {
-    heroKicker: 'Palestine · Delivery across West Bank cities & villages',
+    heroKicker: 'Express Global Shipping · Worldwide Delivery 🌍',
     heroTitle: 'Eileen Seasonal Curations for Refined Taste',
     heroSubtitle:
-      'Shop curated fashion, fragrances, audio gear, and home essentials with transparent USD pricing and reliable Cash on Delivery.',
+      'Shop curated fashion, fragrances, audio gear, and home essentials with transparent USD pricing and fast, reliable delivery worldwide.',
     browseProducts: 'Browse Products',
     trackYourOrder: 'Track Order',
-    trustDeliveryTitle: 'West Bank Delivery',
-    trustDeliveryDesc: 'Cities, villages, camps & Jerusalem',
-    trustCodTitle: 'Cash on Delivery',
-    trustCodDesc: 'Pay in USD or ILS equivalent',
+    trustDeliveryTitle: 'Worldwide Delivery',
+    trustDeliveryDesc: 'Fast & reliable shipping to all countries',
+    trustCodTitle: 'Flexible Payment Options',
+    trustCodDesc: 'Cash on delivery or bank transfer',
     trustSafeTitle: 'Guest or Account Checkout',
     trustSafeDesc: 'Fast sign-in via Google or email',
     trustReturnsTitle: 'Clear Return Policy',
@@ -660,18 +686,18 @@ const EN_DICT: StoreTranslations = {
     allTab: 'All',
     emptyAdminTitle: 'Catalog not yet activated',
     emptyUserTitle: 'Curating our collection',
-    emptyAdminDesc: 'Initialize your live catalog and delivery zones from the Admin Dashboard.',
+    emptyAdminDesc: 'Initialize your live catalog and worldwide shipping zones from the Admin Dashboard.',
     emptyUserDesc: 'Products are being prepared. Sign in to manage your account.',
     emptyAdminCta: 'Configure Catalog in Admin',
     emptyUserCta: 'Sign In',
     emptyCatTitle: 'No products in this category yet',
     emptyCatDesc: 'Browse all products or select another category.',
     viewAllProducts: 'View All Products',
-    promiseTitle: 'Clear & Reliable Shopping Experience',
+    promiseTitle: 'Clear & Reliable Global Shopping Experience',
     promiseDesc:
-      'We capture a complete snapshot of your order items and prices at checkout, with real-time order tracking for guests and registered members.',
+      'We capture a complete snapshot of your order items and prices at checkout, with worldwide shipping and real-time order tracking for guests and members.',
     contactUs: 'Contact Us',
-    promoBanner: 'Fast delivery across the West Bank · Use code EILEEN10 for 10% off',
+    promoBanner: 'Shipping & delivery worldwide 🌍',
   },
   product: {
     inStock: 'In Stock',
@@ -686,13 +712,15 @@ const EN_DICT: StoreTranslations = {
     notFoundTitle: 'Product Not Found',
     notFoundDesc: 'This product may have been archived or moved.',
     backToProducts: 'Back to Products',
-    deliveryTitle: 'West Bank Delivery Estimator',
-    deliverySelectLabel: 'Select your delivery zone for fees & timing:',
+    deliveryTitle: 'Worldwide Delivery Estimator',
+    deliverySelectLabel: 'Select your destination for shipping cost & timing:',
     deliveryCostLabel: 'Shipping fee for this order:',
     freeShipping: 'Free Shipping',
     deliveryPolicyLabel: 'Free shipping & payment:',
     freeAbove: 'Free above',
     codOrBank: 'Cash on Delivery or Bank Transfer',
+    shippingNotice:
+      'We provide fast delivery worldwide, with shipping details and costs clearly displayed before order confirmation.',
     colorsAvailable: 'Available Colors',
     sizesAvailable: 'Sizes / Options',
     quantity: 'Quantity:',
@@ -751,7 +779,7 @@ const EN_DICT: StoreTranslations = {
     viewCart: 'View Cart',
     checkout: 'Checkout',
     orderSummary: 'Order Summary',
-    zonePreviewLabel: 'Estimate delivery fee (West Bank)',
+    zonePreviewLabel: 'Estimate shipping fee (Worldwide)',
     estimatedShipping: 'Estimated Shipping',
     estimatedTotal: 'Estimated Total',
     continueCheckout: 'Proceed to Checkout',
@@ -764,13 +792,13 @@ const EN_DICT: StoreTranslations = {
     quickGoogle: 'Quick Sign-In with Google',
     loginOrRegister: 'Sign In / Create Account',
     savedAddresses: 'Saved Addresses',
-    recipientSection: 'Recipient & Delivery Address',
+    recipientSection: 'Recipient & Worldwide Delivery Address',
     fullName: 'Full Name *',
     phone: 'Phone / WhatsApp *',
     email: 'Email (Order updates)',
-    zone: 'Delivery Zone *',
-    city: 'City / Governorate *',
-    area: 'Neighborhood / Village *',
+    zone: 'Shipping Destination / Zone *',
+    city: 'City / State *',
+    area: 'Street / Neighborhood / Postal Code *',
     landmark: 'Nearest Landmark *',
     paymentTitle: 'Payment Method',
     cod: 'Cash on Delivery (COD)',
@@ -873,7 +901,7 @@ const EN_DICT: StoreTranslations = {
   },
   info: {
     contactTitle: 'Contact',
-    contactSubtitle: 'Our customer support team is happy to assist with orders and delivery inquiries.',
+    contactSubtitle: 'Our customer support team is happy to assist with orders and worldwide shipping inquiries.',
     phoneTitle: 'Phone & WhatsApp',
     whatsappAction: 'Message on WhatsApp',
     emailTitle: 'Official Email',
@@ -882,9 +910,22 @@ const EN_DICT: StoreTranslations = {
     privacyTitle: 'Privacy Policy',
     termsTitle: 'Terms & Conditions',
     returnsTitle: 'Return & Exchange Policy',
+    shippingTitle: 'Shipping Policy & FAQ',
+    shippingFaqTitle: 'Shipping & Delivery — FAQ',
+    shippingFaqParagraph:
+      'Shipping is available to all countries worldwide. Delivery duration and shipping cost are determined based on your selected destination and are clearly displayed on the product page, cart, and before order confirmation.',
+    aboutFallback:
+      'Eileen Store is a curated multi-category e-commerce platform offering authentic products with transparent USD pricing and fast worldwide delivery.',
+    privacyFallback:
+      'We respect our customers privacy and only use order information to fulfill and deliver purchases.',
+    termsFallback:
+      'All base catalog pricing is denominated in USD ($) with shipping costs calculated clearly by destination before order confirmation.',
+    returnsFallback:
+      'Exchanges and returns are accepted within 7 days of delivery for unused items in original packaging.',
   },
   footer: {
-    tagline: 'Curated authentic products with transparent USD pricing, West Bank delivery, and flexible payment options.',
+    tagline: 'Curated authentic products with transparent USD pricing, worldwide delivery, and flexible payment options.',
+    worldwideBadge: 'Worldwide Delivery 🌍',
     shopCol: 'Shop',
     policiesCol: 'Information & Policies',
     contactCol: 'Contact & Support',
@@ -893,11 +934,12 @@ const EN_DICT: StoreTranslations = {
     trackOrder: 'Track Order',
     wishlist: 'Wishlist',
     about: 'About Us',
+    shipping: 'Shipping Policy & FAQ',
     returns: 'Returns & Exchanges',
     privacy: 'Privacy Policy',
     terms: 'Terms & Conditions',
     rights: 'All rights reserved.',
-    currencyNote: 'Base Currency: USD ($) · West Bank',
+    currencyNote: 'Base Currency: USD ($) · Worldwide Delivery',
   },
   offline: {
     banner: 'You are currently offline. Check your connection to place orders.',
@@ -946,14 +988,15 @@ const FR_DICT: StoreTranslations = {
   },
   home: {
     ...EN_DICT.home,
-    heroKicker: 'Palestine · Livraison rapide',
+    heroKicker: 'Livraison Express Internationale · Partout dans le monde 🌍',
     heroTitle: 'Sélection saisonnière Eileen au goût raffiné',
     heroSubtitle:
-      'Découvrez notre collection de mode, parfums, audio et maison avec tarification transparente en USD et paiement à la livraison.',
+      'Découvrez notre collection de mode, parfums, audio et maison avec tarification transparente en USD et livraison rapide partout dans le monde.',
     browseProducts: 'Parcourir les produits',
     trackYourOrder: 'Suivre ma commande',
-    trustDeliveryTitle: 'Livraison fiable',
-    trustCodTitle: 'Paiement à la livraison',
+    trustDeliveryTitle: 'Livraison mondiale',
+    trustDeliveryDesc: 'Expédition rapide et fiable vers tous les pays',
+    trustCodTitle: 'Paiement flexible',
     trustSafeTitle: 'Achat sécurisé',
     trustReturnsTitle: 'Échange sous 7 jours',
     featuredTitle: 'Collection sélectionnée',
@@ -961,7 +1004,7 @@ const FR_DICT: StoreTranslations = {
     allTab: 'Tout',
     viewAllProducts: 'Voir tous les produits',
     contactUs: 'Contactez-nous',
-    promoBanner: 'Livraison rapide · Code EILEEN10 pour -10%',
+    promoBanner: 'Expédition et livraison partout dans le monde 🌍',
   },
   product: {
     ...EN_DICT.product,
@@ -969,6 +1012,11 @@ const FR_DICT: StoreTranslations = {
     outOfStock: 'Rupture',
     addToCart: 'Ajouter au panier',
     buyNow: 'Acheter maintenant',
+    deliveryTitle: 'Livraison dans le monde entier',
+    deliverySelectLabel: 'Choisissez votre destination pour estimer les frais et délais :',
+    deliveryCostLabel: 'Frais de livraison :',
+    shippingNotice:
+      'Nous assurons une livraison rapide partout dans le monde, avec les détails et le coût d’expédition clairement affichés avant la confirmation de la commande.',
     colorsAvailable: 'Couleurs disponibles',
     sizesAvailable: 'Tailles / Options',
     quantity: 'Quantité :',
@@ -1005,6 +1053,7 @@ const FR_DICT: StoreTranslations = {
     viewCart: 'Voir le panier',
     checkout: 'Commander',
     orderSummary: 'Résumé de commande',
+    zonePreviewLabel: 'Estimer les frais de livraison (Monde entier)',
     continueCheckout: 'Passer à la caisse',
   },
   checkout: {
@@ -1024,12 +1073,23 @@ const FR_DICT: StoreTranslations = {
     ...EN_DICT.wishlist,
     title: 'Mes favoris',
   },
+  info: {
+    ...EN_DICT.info,
+    shippingTitle: 'Politique de livraison & FAQ',
+    shippingFaqTitle: 'Livraison & Expédition — FAQ',
+    shippingFaqParagraph:
+      'La livraison est disponible vers tous les pays du monde. Les délais et frais d’expédition dépendent de la destination sélectionnée et sont clairement affichés avant la confirmation.',
+  },
   footer: {
     ...EN_DICT.footer,
+    tagline: 'Produits authentiques sélectionnés avec tarification transparente en USD, livraison dans le monde entier et options de paiement flexibles.',
+    worldwideBadge: 'Livraison mondiale 🌍',
     shopCol: 'Boutique',
     policiesCol: 'Informations',
     contactCol: 'Contact',
+    shipping: 'Politique de livraison & FAQ',
     rights: 'Tous droits réservés.',
+    currencyNote: 'Devise de base : USD ($) · Livraison mondiale',
   },
   orderStatuses: {
     pending: 'En attente',
@@ -1074,16 +1134,19 @@ const TR_DICT: StoreTranslations = {
   },
   home: {
     ...EN_DICT.home,
+    heroKicker: 'Hızlı Küresel Kargo · Dünya Çapında Teslimat 🌍',
     heroTitle: 'Seçkin Zevkler İçin Eileen Sezon Koleksiyonu',
     heroSubtitle:
-      'Moda, parfüm, ses sistemleri ve ev ürünlerini şeffaf USD fiyatlarıyla ve kapıda ödeme kolaylığıyla keşfedin.',
+      'Moda, parfüm, ses sistemleri ve ev ürünlerini şeffaf USD fiyatlarıyla ve dünyanın her yerine hızlı teslimatla keşfedin.',
     browseProducts: 'Ürünleri Keşfet',
     trackYourOrder: 'Siparişi Takip Et',
+    trustDeliveryTitle: 'Dünya Çapında Teslimat',
+    trustDeliveryDesc: 'Tüm ülkelere hızlı ve güvenilir kargo',
     featuredTitle: 'Öne Çıkan Koleksiyon',
     allTab: 'Tümü',
     viewAllProducts: 'Tüm Ürünleri Gör',
     contactUs: 'Bize Ulaşın',
-    promoBanner: 'Hızlı teslimat · %10 indirim için EILEEN10 kodunu kullanın',
+    promoBanner: 'Dünyanın her yerine kargo ve teslimat 🌍',
   },
   product: {
     ...EN_DICT.product,
@@ -1091,6 +1154,10 @@ const TR_DICT: StoreTranslations = {
     outOfStock: 'Tükendi',
     addToCart: 'Sepete Ekle',
     buyNow: 'Hemen Al',
+    deliveryTitle: 'Dünya Çapında Teslimat Hesaplayıcı',
+    deliverySelectLabel: 'Kargo ücreti ve süresi için bölgenizi seçin:',
+    shippingNotice:
+      'Sipariş onayından önce kargo detayları ve maliyetleri açıkça gösterilerek dünyanın her yerine hızlı teslimat sağlıyoruz.',
     colorsAvailable: 'Mevcut Renkler',
     sizesAvailable: 'Bedenler / Seçenekler',
     quantity: 'Adet:',
@@ -1103,6 +1170,7 @@ const TR_DICT: StoreTranslations = {
     title: 'Alışveriş Sepeti',
     emptyTitle: 'Sepetiniz boş',
     subtotal: 'Ara Toplam',
+    zonePreviewLabel: 'Kargo ücreti tahmini (Dünya Çapında)',
     checkout: 'Ödemeye Geç',
     continueCheckout: 'Siparişi Tamamla',
   },
@@ -1116,12 +1184,23 @@ const TR_DICT: StoreTranslations = {
     ...EN_DICT.wishlist,
     title: 'Favorilerim',
   },
+  info: {
+    ...EN_DICT.info,
+    shippingTitle: 'Kargo Politikası & SSS',
+    shippingFaqTitle: 'Kargo ve Teslimat — SSS',
+    shippingFaqParagraph:
+      'Kargo hizmetimiz dünyanın tüm ülkeleri için geçerlidir. Teslimat süresi ve kargo ücreti seçilen varış noktasına göre belirlenir ve sipariş onayından önce açıkça gösterilir.',
+  },
   footer: {
     ...EN_DICT.footer,
+    tagline: 'Şeffaf USD fiyatlandırma, dünya çapında teslimat ve esnek ödeme seçenekleriyle seçkin orijinal ürünler.',
+    worldwideBadge: 'Dünya Çapında Teslimat 🌍',
     shopCol: 'Alışveriş',
     policiesCol: 'Bilgi ve Politikalar',
     contactCol: 'İletişim',
+    shipping: 'Kargo Politikası & SSS',
     rights: 'Tüm hakları saklıdır.',
+    currencyNote: 'Ana Para Birimi: USD ($) · Dünya Çapında Teslimat',
   },
   orderStatuses: {
     pending: 'İnceleniyor',
@@ -1166,16 +1245,19 @@ const ES_DICT: StoreTranslations = {
   },
   home: {
     ...EN_DICT.home,
+    heroKicker: 'Envío Internacional Exprés · Entrega Mundial 🌍',
     heroTitle: 'Selección de Temporada Eileen para Gustos Exigentes',
     heroSubtitle:
-      'Compra moda, fragancias, audio y artículos para el hogar con precios transparentes en USD y pago contra entrega.',
+      'Compra moda, fragancias, audio y artículos para el hogar con precios transparentes en USD y entrega rápida a todo el mundo.',
     browseProducts: 'Explorar Productos',
     trackYourOrder: 'Rastrear Pedido',
+    trustDeliveryTitle: 'Envíos a todo el mundo',
+    trustDeliveryDesc: 'Entrega rápida y segura a todos los países',
     featuredTitle: 'Colección Destacada',
     allTab: 'Todos',
     viewAllProducts: 'Ver todos los productos',
     contactUs: 'Contáctanos',
-    promoBanner: 'Envío rápido · Usa el código EILEEN10 para 10% de descuento',
+    promoBanner: 'Envíos y entregas a todo el mundo 🌍',
   },
   product: {
     ...EN_DICT.product,
@@ -1183,6 +1265,10 @@ const ES_DICT: StoreTranslations = {
     outOfStock: 'Agotado',
     addToCart: 'Añadir al Carrito',
     buyNow: 'Comprar Ahora',
+    deliveryTitle: 'Envíos a todo el mundo',
+    deliverySelectLabel: 'Selecciona tu destino para calcular el costo y tiempo de envío:',
+    shippingNotice:
+      'Ofrecemos entrega rápida a todo el mundo, mostrando claramente los detalles y el costo del envío antes de confirmar el pedido.',
     colorsAvailable: 'Colores Disponibles',
     sizesAvailable: 'Tallas / Opciones',
     quantity: 'Cantidad:',
@@ -1195,6 +1281,7 @@ const ES_DICT: StoreTranslations = {
     title: 'Carrito de Compras',
     emptyTitle: 'Tu carrito está vacío',
     subtotal: 'Subtotal',
+    zonePreviewLabel: 'Estimar costo de envío (Todo el mundo)',
     checkout: 'Finalizar Compra',
     continueCheckout: 'Proceder al Pago',
   },
@@ -1208,12 +1295,23 @@ const ES_DICT: StoreTranslations = {
     ...EN_DICT.wishlist,
     title: 'Lista de Deseos',
   },
+  info: {
+    ...EN_DICT.info,
+    shippingTitle: 'Política de Envíos y Preguntas Frecuentes',
+    shippingFaqTitle: 'Envíos y Entregas — Preguntas Frecuentes',
+    shippingFaqParagraph:
+      'El envío está disponible para todos los países del mundo. El plazo de entrega y el costo del envío dependen del destino elegido y se muestran claramente antes de confirmar el pedido.',
+  },
   footer: {
     ...EN_DICT.footer,
+    tagline: 'Productos auténticos seleccionados con precios transparentes en USD, entrega mundial y opciones de pago flexibles.',
+    worldwideBadge: 'Envíos a todo el mundo 🌍',
     shopCol: 'Tienda',
     policiesCol: 'Información',
     contactCol: 'Contacto',
+    shipping: 'Política de Envíos y FAQ',
     rights: 'Todos los derechos reservados.',
+    currencyNote: 'Moneda base: USD ($) · Envío mundial',
   },
   orderStatuses: {
     pending: 'Pendiente',
@@ -1258,16 +1356,19 @@ const DE_DICT: StoreTranslations = {
   },
   home: {
     ...EN_DICT.home,
+    heroKicker: 'Internationaler Expressversand · Weltweite Lieferung 🌍',
     heroTitle: 'Eileen Saison-Auswahl für Anspruchsvolle',
     heroSubtitle:
-      'Entdecken Sie Mode, Düfte, Audio und Wohnaccessoires mit transparenten USD-Preisen und schneller Lieferung.',
+      'Entdecken Sie Mode, Düfte, Audio und Wohnaccessoires mit transparenten USD-Preisen und schneller weltweiter Lieferung.',
     browseProducts: 'Produkte entdecken',
     trackYourOrder: 'Bestellung verfolgen',
+    trustDeliveryTitle: 'Weltweiter Versand',
+    trustDeliveryDesc: 'Schnelle und zuverlässige Lieferung in alle Länder',
     featuredTitle: 'Ausgewählte Kollektion',
     allTab: 'Alle',
     viewAllProducts: 'Alle Produkte anzeigen',
     contactUs: 'Kontakt aufnehmen',
-    promoBanner: 'Schnelle Lieferung · Code EILEEN10 für 10 % Rabatt',
+    promoBanner: 'Weltweiter Versand und Lieferung 🌍',
   },
   product: {
     ...EN_DICT.product,
@@ -1275,6 +1376,10 @@ const DE_DICT: StoreTranslations = {
     outOfStock: 'Ausverkauft',
     addToCart: 'In den Warenkorb',
     buyNow: 'Jetzt kaufen',
+    deliveryTitle: 'Weltweiter Versandkostenrechner',
+    deliverySelectLabel: 'Wählen Sie Ihr Ziel für Versandkosten und Lieferzeit:',
+    shippingNotice:
+      'Wir bieten weltweiten Expressversand und zeigen Versanddetails sowie -kosten vor der Bestellbestätigung transparent an.',
     colorsAvailable: 'Verfügbare Farben',
     sizesAvailable: 'Größen / Optionen',
     quantity: 'Menge:',
@@ -1287,6 +1392,7 @@ const DE_DICT: StoreTranslations = {
     title: 'Warenkorb',
     emptyTitle: 'Ihr Warenkorb ist leer',
     subtotal: 'Zwischensumme',
+    zonePreviewLabel: 'Versandkosten schätzen (Weltweit)',
     checkout: 'Zur Kasse',
     continueCheckout: 'Weiter zur Kasse',
   },
@@ -1300,12 +1406,23 @@ const DE_DICT: StoreTranslations = {
     ...EN_DICT.wishlist,
     title: 'Meine Merkliste',
   },
+  info: {
+    ...EN_DICT.info,
+    shippingTitle: 'Versandrichtlinie & FAQ',
+    shippingFaqTitle: 'Versand & Lieferung — Häufige Fragen',
+    shippingFaqParagraph:
+      'Der Versand ist in alle Länder weltweit verfügbar. Lieferzeit und Versandkosten richten sich nach dem gewählten Zielort und werden vor der Bestellbestätigung klar angezeigt.',
+  },
   footer: {
     ...EN_DICT.footer,
+    tagline: 'Ausgewählte Originalprodukte mit transparenten USD-Preisen, weltweiter Lieferung und flexiblen Zahlungsoptionen.',
+    worldwideBadge: 'Weltweiter Versand 🌍',
     shopCol: 'Shop',
     policiesCol: 'Informationen',
     contactCol: 'Kontakt',
+    shipping: 'Versandrichtlinie & FAQ',
     rights: 'Alle Rechte vorbehalten.',
+    currencyNote: 'Basiswährung: USD ($) · Weltweiter Versand',
   },
   orderStatuses: {
     pending: 'In Prüfung',
@@ -1344,6 +1461,59 @@ export function getBrandName(brand: Brand | undefined, lang: SupportedLang, fall
 export function getZoneName(zone: ShippingZone | undefined, lang: SupportedLang, fallback = ''): string {
   if (!zone) return fallback;
   return lang === 'ar' ? zone.nameAr : zone.nameEn || zone.nameAr;
+}
+
+export function getZoneEstimatedDays(zone: ShippingZone | undefined, lang: SupportedLang): string {
+  if (!zone) return '';
+  if (lang === 'ar') return zone.estimatedDaysTextAr;
+  if (zone.estimatedDaysTextEn) return zone.estimatedDaysTextEn;
+  const converted = zone.estimatedDaysTextAr
+    .replace(/أيام عمل|يوم عمل/g, lang === 'fr' ? 'jours ouvrés' : lang === 'tr' ? 'iş günü' : lang === 'es' ? 'días hábiles' : lang === 'de' ? 'Werktage' : 'business days')
+    .trim();
+  return converted;
+}
+
+const LEVANT_CODES = new Set(['JO', 'LB', 'SY', 'IQ']);
+const GULF_CODES = new Set(['SA', 'AE', 'KW', 'QA', 'BH', 'OM']);
+const EUROPE_CODES = new Set([
+  'GB', 'FR', 'DE', 'IT', 'ES', 'NL', 'BE', 'AT', 'CH', 'SE', 'NO', 'DK', 'FI',
+  'PT', 'IE', 'PL', 'GR', 'TR', 'CZ', 'RO', 'HU',
+]);
+const AMERICAS_CODES = new Set(['US', 'CA', 'MX', 'BR', 'AR', 'CL', 'CO', 'PE']);
+
+export function pickDefaultZoneForCountry(
+  zones: ShippingZone[],
+  countryCode?: string | null
+): ShippingZone | null {
+  if (!zones.length) return null;
+  const cc = (countryCode || '').trim().toUpperCase();
+  if (!cc) return zones[0];
+  if (cc === 'PS') {
+    return (
+      zones.find((z) => z.id === 'zone_palestine_local' || z.regionGroup === 'west_bank_cities') ||
+      zones[0]
+    );
+  }
+  if (LEVANT_CODES.has(cc)) {
+    return zones.find((z) => z.id === 'zone_jordan_levant') || zones[0];
+  }
+  if (GULF_CODES.has(cc)) {
+    return zones.find((z) => z.id === 'zone_gulf') || zones[0];
+  }
+  if (EUROPE_CODES.has(cc)) {
+    return zones.find((z) => z.id === 'zone_europe' || z.regionGroup === 'europe') || zones[0];
+  }
+  if (AMERICAS_CODES.has(cc)) {
+    return (
+      zones.find((z) => z.id === 'zone_north_america' || z.regionGroup === 'americas') ||
+      zones[0]
+    );
+  }
+  return (
+    zones.find((z) => z.id === 'zone_worldwide' || z.regionGroup === 'international') ||
+    zones[zones.length - 1] ||
+    zones[0]
+  );
 }
 
 export function getVariantLabel(variant: ProductVariant | undefined, lang: SupportedLang): string {

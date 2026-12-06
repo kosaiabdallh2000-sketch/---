@@ -1,5 +1,5 @@
 import React from 'react';
-import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { Globe, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useCatalog } from '../context/CatalogContext';
 import { useLocale } from '../context/LocaleContext';
 import { formatIls, formatUsd } from '../lib/commerce';
@@ -125,6 +125,10 @@ export function CartDrawer({ onNavigate }: { onNavigate: (path: string) => void 
 
         {cart.length > 0 && (
           <div className="p-5 border-t border-[#E6E4EE] bg-[#FAFAFC] space-y-3">
+            <div className="flex items-start gap-2 rounded-lg bg-white border border-[#E6E4EE] px-3 py-2 text-[11px] text-[#5A546B] leading-relaxed">
+              <Globe className="w-3.5 h-3.5 text-[#5B148C] shrink-0 mt-0.5" />
+              <p>{t.product.shippingNotice}</p>
+            </div>
             <div className="flex items-center justify-between text-sm">
               <span className="text-[#5A546B]">{t.cart.subtotal}</span>
               <span dir="ltr" className="font-mono tabular-nums text-base font-bold text-[#15111E]">

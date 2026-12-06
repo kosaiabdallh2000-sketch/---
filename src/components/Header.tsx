@@ -30,7 +30,13 @@ export function Header({ currentPath, onNavigate }: HeaderProps) {
   const [cartBump, setCartBump] = useState(false);
 
   const topPromo = promotions.find((p) => p.placement === 'top_bar');
-  const promoText = lang === 'ar' ? topPromo?.titleAr || t.home.promoBanner : t.home.promoBanner;
+  const hasLegacyWestBankPromo = Boolean(
+    topPromo?.titleAr && /الضفة|West Bank/i.test(topPromo.titleAr)
+  );
+  const promoText =
+    lang === 'ar' && topPromo?.titleAr && !hasLegacyWestBankPromo
+      ? topPromo.titleAr
+      : t.home.promoBanner;
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
   const cartSubtotalUsd = cart.reduce((sum, i) => sum + i.priceUsd * i.quantity, 0);
   const prevCartCountRef = useRef(cartCount);
@@ -61,11 +67,11 @@ export function Header({ currentPath, onNavigate }: HeaderProps) {
 
   return (
     <div className="sticky top-0 z-40">
-      {topPromo && !promoDismissed && (
+      {!promoDismissed && (
         <div className="bg-[#5B148C] text-white text-xs py-2 px-4 flex items-center justify-center relative">
           <button
             type="button"
-            onClick={() => handleNav(topPromo.targetUrl || '/products')}
+            onClick={() => handleNav(topPromo?.targetUrl || '/products')}
             className="truncate max-w-[85vw] hover:underline font-medium"
           >
             {promoText}

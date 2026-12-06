@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mail, Phone } from 'lucide-react';
+import { Globe, Mail, Phone } from 'lucide-react';
 import { useCatalog } from '../context/CatalogContext';
 import { useLocale } from '../context/LocaleContext';
 import { CountryLanguageBar } from './CountryLanguageBar';
@@ -25,6 +25,10 @@ export function Footer({ onNavigate }: { onNavigate: (path: string) => void }) {
           <p className="text-sm text-[#5A546B] leading-relaxed">
             {t.footer.tagline}
           </p>
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#F3F2F7] border border-[#E6E4EE] text-xs font-semibold text-[#5B148C]">
+            <Globe className="w-3.5 h-3.5 shrink-0" />
+            <span>{t.footer.worldwideBadge}</span>
+          </div>
         </div>
 
         <div className="space-y-2.5">
@@ -59,6 +63,11 @@ export function Footer({ onNavigate }: { onNavigate: (path: string) => void }) {
             <li>
               <button type="button" onClick={() => onNavigate('/about')} className="hover:text-[#5B148C]">
                 {t.footer.about}
+              </button>
+            </li>
+            <li>
+              <button type="button" onClick={() => onNavigate('/policies/shipping')} className="hover:text-[#5B148C]">
+                {t.footer.shipping}
               </button>
             </li>
             <li>

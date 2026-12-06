@@ -14,6 +14,9 @@ export function HomePage({ onNavigate }: { onNavigate: (path: string) => void })
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
 
   const heroPromo = promotions.find((p) => p.placement === 'hero');
+  const hasLegacyHeroSubtitle = Boolean(
+    heroPromo?.subtitleAr && /الضفة|West Bank/i.test(heroPromo.subtitleAr)
+  );
   const filteredProducts =
     selectedCategoryId === 'all'
       ? products
@@ -25,14 +28,16 @@ export function HomePage({ onNavigate }: { onNavigate: (path: string) => void })
       <section className="bg-white border-b border-[#E6E4EE]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
           <div className="lg:col-span-6 flex flex-col justify-center space-y-5">
-            <p className="text-xs font-semibold text-[#5B148C]">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5B148C]">
               {t.home.heroKicker}
             </p>
             <h1 className="font-display text-3xl sm:text-4xl lg:text-[2.75rem] font-bold text-[#15111E] leading-[1.2] max-w-xl">
               {lang === 'ar' && heroPromo?.titleAr ? heroPromo.titleAr : t.home.heroTitle}
             </h1>
             <p className="text-base text-[#5A546B] leading-relaxed max-w-xl">
-              {lang === 'ar' && heroPromo?.subtitleAr ? heroPromo.subtitleAr : t.home.heroSubtitle}
+              {lang === 'ar' && heroPromo?.subtitleAr && !hasLegacyHeroSubtitle
+                ? heroPromo.subtitleAr
+                : t.home.heroSubtitle}
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button

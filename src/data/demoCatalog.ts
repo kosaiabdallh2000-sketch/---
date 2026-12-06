@@ -47,21 +47,19 @@ export const DEMO_BRANDS: Brand[] = [
 ];
 
 export const DEMO_ZONES: ShippingZone[] = [
-  { id: 'zone_ramallah', nameAr: 'رام الله والبيرة', nameEn: 'Ramallah & Al-Bireh', regionGroup: 'west_bank_cities', feeUsd: 4, freeShippingThresholdUsd: 90, estimatedDaysTextAr: '1–2 أيام عمل', isActive: true },
-  { id: 'zone_nablus', nameAr: 'نابلس', nameEn: 'Nablus', regionGroup: 'west_bank_cities', feeUsd: 5, freeShippingThresholdUsd: 100, estimatedDaysTextAr: '1–3 أيام عمل', isActive: true },
-  { id: 'zone_hebron', nameAr: 'الخليل', nameEn: 'Hebron', regionGroup: 'west_bank_cities', feeUsd: 5, freeShippingThresholdUsd: 100, estimatedDaysTextAr: '2–3 أيام عمل', isActive: true },
-  { id: 'zone_bethlehem', nameAr: 'بيت لحم', nameEn: 'Bethlehem', regionGroup: 'west_bank_cities', feeUsd: 5, freeShippingThresholdUsd: 100, estimatedDaysTextAr: '1–2 أيام عمل', isActive: true },
-  { id: 'zone_jenin_tulkarm', nameAr: 'جنين وطولكرم وقلقيلية وطوباس', nameEn: 'Northern West Bank', regionGroup: 'west_bank_cities', feeUsd: 6, freeShippingThresholdUsd: 110, estimatedDaysTextAr: '2–3 أيام عمل', isActive: true },
-  { id: 'zone_jericho_salfit', nameAr: 'أريحا وسلفيت', nameEn: 'Jericho & Salfit', regionGroup: 'west_bank_cities', feeUsd: 5, freeShippingThresholdUsd: 100, estimatedDaysTextAr: '2–3 أيام عمل', isActive: true },
-  { id: 'zone_wb_villages', nameAr: 'قرى ومخيمات الضفة الغربية', nameEn: 'West Bank Villages & Camps', regionGroup: 'west_bank_villages', feeUsd: 7, freeShippingThresholdUsd: 120, estimatedDaysTextAr: '2–4 أيام عمل', isActive: true },
-  { id: 'zone_jerusalem', nameAr: 'القدس وضواحيها', nameEn: 'Jerusalem Suburbs', regionGroup: 'jerusalem', feeUsd: 8, freeShippingThresholdUsd: 130, estimatedDaysTextAr: '2–4 أيام عمل', isActive: true },
+  { id: 'zone_palestine_local', nameAr: 'فلسطين (توصيل محلي سريع)', nameEn: 'Palestine (Local Express)', regionGroup: 'other', feeUsd: 5, freeShippingThresholdUsd: 90, estimatedDaysTextAr: '1–3 أيام عمل', estimatedDaysTextEn: '1–3 business days', isActive: true },
+  { id: 'zone_jordan_levant', nameAr: 'الأردن وبلاد الشام', nameEn: 'Jordan & Levant', regionGroup: 'middle_east', feeUsd: 12, freeShippingThresholdUsd: 140, estimatedDaysTextAr: '3–5 أيام عمل', estimatedDaysTextEn: '3–5 business days', isActive: true },
+  { id: 'zone_gulf', nameAr: 'دول الخليج العربي', nameEn: 'GCC & Arabian Gulf', regionGroup: 'middle_east', feeUsd: 15, freeShippingThresholdUsd: 150, estimatedDaysTextAr: '3–6 أيام عمل', estimatedDaysTextEn: '3–6 business days', isActive: true },
+  { id: 'zone_europe', nameAr: 'أوروبا والمملكة المتحدة', nameEn: 'Europe & United Kingdom', regionGroup: 'europe', feeUsd: 18, freeShippingThresholdUsd: 180, estimatedDaysTextAr: '5–8 أيام عمل', estimatedDaysTextEn: '5–8 business days', isActive: true },
+  { id: 'zone_north_america', nameAr: 'أمريكا الشمالية وكندا', nameEn: 'North America & Canada', regionGroup: 'americas', feeUsd: 22, freeShippingThresholdUsd: 200, estimatedDaysTextAr: '6–10 أيام عمل', estimatedDaysTextEn: '6–10 business days', isActive: true },
+  { id: 'zone_worldwide', nameAr: 'باقي دول العالم (شحن دولي سريع)', nameEn: 'Rest of the World (International Express)', regionGroup: 'international', feeUsd: 24, freeShippingThresholdUsd: 220, estimatedDaysTextAr: '7–12 يوم عمل', estimatedDaysTextEn: '7–12 business days', isActive: true },
 ];
 
 export const DEMO_PROMOTIONS: Promotion[] = [
   {
     id: 'promo_top',
-    titleAr: 'توصيل سريع لكافة مدن وقرى الضفة الغربية · استخدم كود EILEEN10 لخصم 10%',
-    subtitleAr: 'استخدم كود WELCOME15 لخصم $15 على الطلبات فوق $80',
+    titleAr: 'شحن وتوصيل إلى كافة أنحاء العالم 🌍',
+    subtitleAr: 'استخدم كود EILEEN10 لخصم 10% أو WELCOME15 لخصم $15 على الطلبات فوق $80',
     targetUrl: '/products',
     placement: 'top_bar',
     sortOrder: 1,
@@ -70,7 +68,7 @@ export const DEMO_PROMOTIONS: Promotion[] = [
   {
     id: 'promo_hero',
     titleAr: 'اختيارات إيلين الموسمية للذوق الرفيع',
-    subtitleAr: 'تشكيلة منتقاة بعناية من الأزياء والأحذية والحقائب الجلدية والعطور والصوتيات بتسعير شفاف بالدولار وتوصيل مضمون في الضفة الغربية.',
+    subtitleAr: 'تشكيلة منتقاة بعناية من الأزياء والأحذية والحقائب الجلدية والعطور والصوتيات بتسعير شفاف بالدولار وتوصيل سريع لكافة أنحاء العالم.',
     targetUrl: '/products',
     placement: 'hero',
     sortOrder: 1,

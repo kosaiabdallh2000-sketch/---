@@ -1,7 +1,9 @@
 import React from 'react';
-import { Mail, MessageSquare, Phone } from 'lucide-react';
+import { Globe, Mail, MessageSquare, Phone } from 'lucide-react';
 import { useCatalog } from '../context/CatalogContext';
 import { useLocale } from '../context/LocaleContext';
+import { formatUsd } from '../lib/commerce';
+import { getZoneEstimatedDays, getZoneName } from '../lib/i18n';
 
 export function ContactPage() {
   const { settings } = useCatalog();
@@ -52,6 +54,16 @@ export function ContactPage() {
           </a>
         </div>
       </div>
+
+      <div className="bg-white border border-[#E6E4EE] rounded-xl p-6 space-y-2">
+        <div className="flex items-center gap-2">
+          <Globe className="w-4 h-4 text-[#5B148C]" />
+          <h2 className="text-sm font-bold text-[#15111E]">{t.info.shippingFaqTitle}</h2>
+        </div>
+        <p className="text-sm text-[#5A546B] leading-relaxed">
+          {t.info.shippingFaqParagraph}
+        </p>
+      </div>
     </div>
   );
 }
@@ -59,57 +71,92 @@ export function ContactPage() {
 export function PolicyPage({
   type,
 }: {
-  type: 'about' | 'privacy' | 'terms' | 'returns';
+  type: 'about' | 'shipping' | 'privacy' | 'terms' | 'returns';
 }) {
-  const { settings } = useCatalog();
+  const { settings, zones } = useCatalog();
   const { lang, t } = useLocale();
   const storeName = lang === 'ar' ? settings.storeNameAr : settings.storeNameEn || t.brandName;
+  const hasLegacyAbout = Boolean(
+    settings.aboutAr && /الضفة|West Bank|فلسطينية/i.test(settings.aboutAr)
+  );
 
   const contentMap = {
     about: {
       title: lang === 'ar' ? `عن ${storeName}` : `${t.info.aboutTitle} · ${storeName}`,
       body:
-        lang === 'ar'
-          ? settings.aboutAr ||
-            'متجر إيلين منصة تجارة إلكترونية فلسطينية متعددة المنتجات تستهدف تقديم أفضل المنتجات بتسعير شفاف وتوصيل سريع للضفة الغربية.'
-          : t.footer.tagline,
+        lang === 'ar' && settings.aboutAr && !hasLegacyAbout
+          ? settings.aboutAr
+          : t.info.aboutFallback,
+    },
+    shipping: {
+      title: t.info.shippingTitle,
+      body: t.info.shippingFaqParagraph,
     },
     privacy: {
       title: t.info.privacyTitle,
       body:
         lang === 'ar'
-          ? settings.privacyAr ||
-            'نحترم خصوصية بيانات عملائنا ولا نشاركها مع أي جهة إلا لغرض إتمام توصيل الطلبات.'
-          : 'We respect our customers privacy and only use order information to fulfill and deliver purchases.',
+          ? settings.privacyAr || t.info.privacyFallback
+          : t.info.privacyFallback,
     },
     terms: {
       title: t.info.termsTitle,
       body:
         lang === 'ar'
-          ? settings.termsAr ||
-            'الأسعار معتمدة بالدولار الأمريكي مع عرض المعادل الاسترشادي بالشيكل عند الدفع عند الاستلام.'
-          : 'All base catalog pricing is denominated in USD ($) with optional ILS estimate at checkout.',
+          ? settings.termsAr || t.info.termsFallback
+          : t.info.termsFallback,
     },
     returns: {
       title: t.info.returnsTitle,
       body:
         lang === 'ar'
-          ? settings.returnPolicyAr ||
-            'يمكن طلب الاستبدال أو الاسترجاع خلال 7 أيام من الاستلام بشرط بقاء المنتج بحالته الأصلية.'
-          : 'Exchanges and returns are accepted within 7 days of delivery for unused items in original packaging.',
+          ? settings.returnPolicyAr || t.info.returnsFallback
+          : t.info.returnsFallback,
     },
   };
 
   const doc = contentMap[type];
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-10">
+    <div className="max-w-3xl mx-auto px-4 py-10 space-y-6">
       <div className="bg-white border border-[#E6E4EE] rounded-xl p-6 sm:p-8 space-y-4">
         <h1 className="font-display text-2xl font-bold text-[#15111E]">{doc.title}</h1>
         <p className="text-sm text-[#5A546B] leading-loose whitespace-pre-line">
           {doc.body}
         </p>
+
+        {type === 'shipping' && zones.length > 0 && (
+          <div className="pt-4 border-t border-[#E6E4EE] space-y-2.5">
+            {zones.map((z) => (
+              <div
+                key={z.id}
+                className="flex flex-wrap items-center justify-between gap-2 text-xs bg-[#FAFAFC] border border-[#E6E4EE] rounded-lg px-3.5 py-2.5"
+              >
+                <span className="font-semibold text-[#15111E]">{getZoneName(z, lang)}</span>
+                <div className="flex items-center gap-3 text-[#5A546B] font-mono tabular-nums">
+                  <span>{formatUsd(z.feeUsd)}</span>
+                  <span>·</span>
+                  <span className="text-[#5B148C] font-semibold">
+                    {getZoneEstimatedDays(z, lang)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
+
+      {type !== 'shipping' && (
+        <div className="bg-white border border-[#E6E4EE] rounded-xl p-6 space-y-2">
+          <div className="flex items-center gap-2">
+            <Globe className="w-4 h-4 text-[#5B148C]" />
+            <h2 className="text-sm font-bold text-[#15111E]">{t.info.shippingFaqTitle}</h2>
+          </div>
+          <p className="text-sm text-[#5A546B] leading-relaxed">
+            {t.info.shippingFaqParagraph}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 {
   "name": "متجر إيلين | Eileen Store",
-  "description": "متجر إيلين الإلكتروني متعدد المنتجات للسوق الفلسطيني — تسوق آمن، توصيل للضفة الغربية، والدفع عند الاستلام.",
+  "description": "متجر إيلين الإلكتروني متعدد المنتجات — تسوق آمن، شحن وتوصيل سريع إلى كافة أنحاء العالم، وخيارات دفع مرنة.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

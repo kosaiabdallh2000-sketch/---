@@ -36,8 +36,11 @@ import type {
   StoreSettings,
 } from '../types/store';
 
+import { DEFAULT_USD_FX_RATES } from '../lib/worldCountries';
+
 export interface ExchangeRateMeta {
   rate: number;
+  rates: Record<string, number>;
   updatedAt: string | null;
   source: string;
   live: boolean;
@@ -53,6 +56,7 @@ interface CatalogContextValue {
   variants: ProductVariant[];
   inventoryByVariant: Record<string, InventoryItem>;
   zones: ShippingZone[];
+  firestoreZones: ShippingZone[];
   promotions: Promotion[];
   loading: boolean;
   error: string | null;
@@ -77,6 +81,14 @@ const DEFAULT_SETTINGS: StoreSettings = {
 };
 
 const FX_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
+const LEGACY_WEST_BANK_RE = /الضفة|West Bank|بيت لحم|رام الله|الخليل|جنين|طولكرم|نابلس|أريحا/i;
+
+function sanitizeStorefrontZones(fetchedZones: ShippingZone[]): ShippingZone[] {
+  const intlZones = fetchedZones.filter(
+    (z) => !LEGACY_WEST_BANK_RE.test(z.nameAr) && !LEGACY_WEST_BANK_RE.test(z.nameEn)
+  );
+  return intlZones.length > 0 ? intlZones : DEMO_ZONES;
+}
 
 const CatalogContext = createContext<CatalogContextValue | null>(null);
 
@@ -85,6 +97,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
   const [baseSettings, setBaseSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
   const [liveFx, setLiveFx] = useState<ExchangeRateMeta>({
     rate: DEFAULT_SETTINGS.usdToIlsRate,
+    rates: { ...DEFAULT_USD_FX_RATES },
     updatedAt: null,
     source: 'default',
     live: false,
@@ -98,6 +111,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [inventoryByVariant, setInventoryByVariant] = useState<Record<string, InventoryItem>>({});
   const [zones, setZones] = useState<ShippingZone[]>(DEMO_ZONES);
+  const [firestoreZones, setFirestoreZones] = useState<ShippingZone[]>([]);
   const [promotions, setPromotions] = useState<Promotion[]>(DEMO_PROMOTIONS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -114,6 +128,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       }
       const data = (await res.json()) as {
         rate?: number;
+        rates?: Record<string, number>;
         updatedAt?: string;
         source?: string;
         live?: boolean;
@@ -122,6 +137,10 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
         lastFxFetchMsRef.current = Date.now();
         setLiveFx({
           rate: data.rate,
+          rates:
+            data.rates && typeof data.rates === 'object'
+              ? { ...DEFAULT_USD_FX_RATES, ...data.rates, ILS: data.rate }
+              : { ...DEFAULT_USD_FX_RATES, ILS: data.rate },
           updatedAt: data.updatedAt || new Date().toISOString(),
           source: data.source || 'global',
           live: Boolean(data.live),
@@ -152,6 +171,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       ]);
 
       if (s) setBaseSettings(s);
+      setFirestoreZones(zns);
 
       if (prods.length === 0) {
         const demo = buildExpandedDemoCatalog();
@@ -162,7 +182,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
         const demoInvMap: Record<string, InventoryItem> = {};
         for (const i of demo.inventory) demoInvMap[i.variantId] = i;
         setInventoryByVariant(demoInvMap);
-        setZones(zns.length > 0 ? zns : DEMO_ZONES);
+        setZones(zns.length > 0 ? sanitizeStorefrontZones(zns) : DEMO_ZONES);
         setPromotions(promos.length > 0 ? promos : DEMO_PROMOTIONS);
         setIsUsingDemoCatalog(true);
       } else {
@@ -173,7 +193,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
         const map: Record<string, InventoryItem> = {};
         for (const i of invs) map[i.variantId] = i;
         setInventoryByVariant(map);
-        setZones(zns.length > 0 ? zns : DEMO_ZONES);
+        setZones(zns.length > 0 ? sanitizeStorefrontZones(zns) : DEMO_ZONES);
         setPromotions(promos.length > 0 ? promos : DEMO_PROMOTIONS);
         setIsUsingDemoCatalog(false);
       }
@@ -187,6 +207,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
       for (const i of demo.inventory) demoInvMap[i.variantId] = i;
       setInventoryByVariant(demoInvMap);
       setZones(DEMO_ZONES);
+      setFirestoreZones([]);
       setPromotions(DEMO_PROMOTIONS);
       setIsUsingDemoCatalog(true);
       setError(err instanceof Error ? err.message : 'تعذر تحميل بيانات المتجر.');
@@ -201,7 +222,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
     }
   }, [authReady, employee?.uid, refreshCatalog]);
 
-  // Fetch global USD->ILS rate immediately and periodically every 30 minutes
+  // Fetch global USD->ILS & visitor currency rates immediately and periodically every 30 minutes
   useEffect(() => {
     refreshExchangeRate(false);
 
@@ -243,6 +264,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
         variants,
         inventoryByVariant,
         zones,
+        firestoreZones,
         promotions,
         loading,
         error,

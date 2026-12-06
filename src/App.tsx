@@ -125,6 +125,8 @@ function RouterShell() {
     pageView = <ContactPage />;
   } else if (path === '/about') {
     pageView = <PolicyPage type="about" />;
+  } else if (path === '/policies/shipping') {
+    pageView = <PolicyPage type="shipping" />;
   } else if (path === '/policies/privacy') {
     pageView = <PolicyPage type="privacy" />;
   } else if (path === '/policies/terms') {

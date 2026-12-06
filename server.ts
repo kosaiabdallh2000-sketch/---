@@ -3,6 +3,7 @@ import fs from 'fs';
 import net from 'net';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import zlib from 'zlib';
 import { initializeApp, getApps, getApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { z } from 'zod';
@@ -63,8 +64,48 @@ app.get('/api/health', (_req, res) => {
 const FX_CACHE_TTL_MS = 30 * 60 * 1000;
 const FX_MIN_FORCE_GAP_MS = 30 * 1000;
 
+const DEFAULT_SERVER_FX_RATES: Record<string, number> = {
+  USD: 1,
+  ILS: 3.7,
+  SAR: 3.75,
+  AED: 3.6725,
+  KWD: 0.307,
+  QAR: 3.64,
+  BHD: 0.376,
+  OMR: 0.385,
+  JOD: 0.709,
+  EGP: 49.5,
+  MAD: 9.95,
+  TND: 3.12,
+  DZD: 134.5,
+  LYD: 4.85,
+  EUR: 0.92,
+  GBP: 0.79,
+  CHF: 0.88,
+  TRY: 34.5,
+  CAD: 1.39,
+  AUD: 1.54,
+  NZD: 1.67,
+  JPY: 152,
+  CNY: 7.22,
+  KRW: 1385,
+  INR: 84.3,
+  PKR: 278,
+  MYR: 4.42,
+  SGD: 1.33,
+  SEK: 10.7,
+  NOK: 11.0,
+  DKK: 6.86,
+  PLN: 4.02,
+  BRL: 5.75,
+  MXN: 20.1,
+  ZAR: 17.8,
+  RUB: 97,
+};
+
 interface CachedFxRate {
   rate: number;
+  rates: Record<string, number>;
   source: 'frankfurter' | 'open-er-api' | 'fallback';
   live: boolean;
   updatedAt: string;
@@ -78,43 +119,66 @@ function isSaneUsdToIlsRate(val: unknown): val is number {
   return typeof val === 'number' && Number.isFinite(val) && val >= 2.0 && val <= 6.0;
 }
 
+function sanitizeRatesMap(rawRates: Record<string, unknown> | undefined): Record<string, number> {
+  const merged: Record<string, number> = { ...DEFAULT_SERVER_FX_RATES };
+  if (!rawRates) return merged;
+  for (const [k, v] of Object.entries(rawRates)) {
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 1_000_000) {
+      merged[k.toUpperCase()] = Math.round(v * 10000) / 10000;
+    }
+  }
+  merged.USD = 1;
+  return merged;
+}
+
 async function fetchGlobalUsdToIlsRate(): Promise<{
   rate: number;
+  rates: Record<string, number>;
   source: 'frankfurter' | 'open-er-api' | 'fallback';
   live: boolean;
 }> {
-  try {
-    const res = await fetch('https://api.frankfurter.app/latest?from=USD&to=ILS', {
-      signal: AbortSignal.timeout(3000),
-      headers: { Accept: 'application/json' },
-    });
-    if (res.ok) {
-      const data = (await res.json()) as { rates?: { ILS?: number } };
-      const raw = data.rates?.ILS;
-      if (isSaneUsdToIlsRate(raw)) {
-        return {
-          rate: Math.round(raw * 1000) / 1000,
-          source: 'frankfurter',
-          live: true,
-        };
-      }
-    }
-  } catch {
-    // Fallback to open.er-api below
-  }
-
+  // Primary: open.er-api covers 160+ world currencies including SAR, AED, JOD, EGP, ILS, EUR, GBP, TRY
   try {
     const res = await fetch('https://open.er-api.com/v6/latest/USD', {
       signal: AbortSignal.timeout(3000),
       headers: { Accept: 'application/json' },
     });
     if (res.ok) {
-      const data = (await res.json()) as { result?: string; rates?: { ILS?: number } };
+      const data = (await res.json()) as { result?: string; rates?: Record<string, unknown> };
       const raw = data.rates?.ILS;
       if (data.result === 'success' && isSaneUsdToIlsRate(raw)) {
+        const rates = sanitizeRatesMap(data.rates);
+        rates.ILS = Math.round(raw * 1000) / 1000;
         return {
-          rate: Math.round(raw * 1000) / 1000,
+          rate: rates.ILS,
+          rates,
           source: 'open-er-api',
+          live: true,
+        };
+      }
+    }
+  } catch {
+    // Fallback to Frankfurter below
+  }
+
+  try {
+    const res = await fetch(
+      'https://api.frankfurter.app/latest?from=USD&to=ILS,EUR,GBP,TRY,CAD,AUD,CHF,JPY,PLN,SEK,NOK,DKK,BRL,MXN,ZAR,INR,CNY,KRW,MYR,SGD',
+      {
+        signal: AbortSignal.timeout(3000),
+        headers: { Accept: 'application/json' },
+      }
+    );
+    if (res.ok) {
+      const data = (await res.json()) as { rates?: Record<string, unknown> };
+      const raw = data.rates?.ILS;
+      if (isSaneUsdToIlsRate(raw)) {
+        const rates = sanitizeRatesMap(data.rates);
+        rates.ILS = Math.round(raw * 1000) / 1000;
+        return {
+          rate: rates.ILS,
+          rates,
+          source: 'frankfurter',
           live: true,
         };
       }
@@ -125,6 +189,7 @@ async function fetchGlobalUsdToIlsRate(): Promise<{
 
   return {
     rate: fxCache?.rate || 3.7,
+    rates: fxCache?.rates || { ...DEFAULT_SERVER_FX_RATES },
     source: 'fallback',
     live: false,
   };
@@ -143,6 +208,7 @@ app.get('/api/exchange-rate', rateLimit(60, 60_000), async (req, res) => {
       base: 'USD',
       quote: 'ILS',
       rate: fxCache.rate,
+      rates: fxCache.rates,
       updatedAt: fxCache.updatedAt,
       nextUpdateAt: new Date(fxCache.expiresAt).toISOString(),
       refreshIntervalMinutes: 30,
@@ -157,6 +223,7 @@ app.get('/api/exchange-rate', rateLimit(60, 60_000), async (req, res) => {
 
   fxCache = {
     rate: fetched.rate,
+    rates: fetched.rates,
     source: fetched.source,
     live: fetched.live,
     updatedAt,
@@ -168,6 +235,7 @@ app.get('/api/exchange-rate', rateLimit(60, 60_000), async (req, res) => {
     base: 'USD',
     quote: 'ILS',
     rate: fxCache.rate,
+    rates: fxCache.rates,
     updatedAt: fxCache.updatedAt,
     nextUpdateAt: new Date(expiresAt).toISOString(),
     refreshIntervalMinutes: 30,
@@ -506,6 +574,156 @@ app.post(
   }
 );
 
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let j = 0; j < 8; j++) {
+      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32Buffer(buf: Buffer): number {
+  let crc = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    crc = CRC32_TABLE[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+const EXCLUDED_EXPORT_DIRS = new Set([
+  'node_modules',
+  'dist',
+  '.git',
+  '.aistudio',
+  '.vscode',
+]);
+
+function collectExportFiles(rootDir: string): Array<{ relPath: string; fullPath: string }> {
+  const results: Array<{ relPath: string; fullPath: string }> = [];
+  const baseWithSep = rootDir.endsWith(path.sep) ? rootDir : `${rootDir}${path.sep}`;
+
+  function walk(dir: string) {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      if (EXCLUDED_EXPORT_DIRS.has(entry.name)) continue;
+      if (entry.name === '.env' || entry.name.startsWith('.env.local') || (entry.name.startsWith('.env.') && entry.name !== '.env.example')) {
+        continue;
+      }
+      if (entry.name.endsWith('.zip')) continue;
+
+      const fullPath = path.resolve(dir, entry.name);
+      if (!fullPath.startsWith(baseWithSep)) continue;
+
+      if (entry.isDirectory()) {
+        walk(fullPath);
+      } else if (entry.isFile()) {
+        const relPath = path.relative(rootDir, fullPath).split(path.sep).join('/');
+        results.push({ relPath, fullPath });
+      }
+    }
+  }
+
+  walk(rootDir);
+  return results;
+}
+
+function buildProjectZipBuffer(rootDir: string): Buffer {
+  const files = collectExportFiles(rootDir);
+  const localChunks: Buffer[] = [];
+  const centralChunks: Buffer[] = [];
+  let offset = 0;
+
+  for (const file of files) {
+    const raw = fs.readFileSync(file.fullPath);
+    const compressed = zlib.deflateRawSync(raw, { level: 6 });
+    const crc = crc32Buffer(raw);
+    const nameBuf = Buffer.from(file.relPath, 'utf8');
+
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(0x0800, 6);
+    localHeader.writeUInt16LE(8, 8);
+    localHeader.writeUInt16LE(0, 10);
+    localHeader.writeUInt16LE(0x5421, 12);
+    localHeader.writeUInt32LE(crc, 14);
+    localHeader.writeUInt32LE(compressed.length, 18);
+    localHeader.writeUInt32LE(raw.length, 22);
+    localHeader.writeUInt16LE(nameBuf.length, 26);
+    localHeader.writeUInt16LE(0, 28);
+
+    const centralHeader = Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02014b50, 0);
+    centralHeader.writeUInt16LE(20, 4);
+    centralHeader.writeUInt16LE(20, 6);
+    centralHeader.writeUInt16LE(0x0800, 8);
+    centralHeader.writeUInt16LE(8, 10);
+    centralHeader.writeUInt16LE(0, 12);
+    centralHeader.writeUInt16LE(0x5421, 14);
+    centralHeader.writeUInt32LE(crc, 16);
+    centralHeader.writeUInt32LE(compressed.length, 20);
+    centralHeader.writeUInt32LE(raw.length, 24);
+    centralHeader.writeUInt16LE(nameBuf.length, 28);
+    centralHeader.writeUInt16LE(0, 30);
+    centralHeader.writeUInt16LE(0, 32);
+    centralHeader.writeUInt16LE(0, 34);
+    centralHeader.writeUInt16LE(0, 36);
+    centralHeader.writeUInt32LE(0, 38);
+    centralHeader.writeUInt32LE(offset, 42);
+
+    localChunks.push(localHeader, nameBuf, compressed);
+    centralChunks.push(centralHeader, nameBuf);
+    offset += localHeader.length + nameBuf.length + compressed.length;
+  }
+
+  const centralSize = centralChunks.reduce((s, b) => s + b.length, 0);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(files.length, 8);
+  eocd.writeUInt16LE(files.length, 10);
+  eocd.writeUInt32LE(centralSize, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  return Buffer.concat([...localChunks, ...centralChunks, eocd]);
+}
+
+app.get('/api/admin/export-project', rateLimit(5, 60_000), async (req, res) => {
+  if (!firebaseProjectId) {
+    return res.status(503).json({ error: 'Firebase project not configured' });
+  }
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+  if (!token) {
+    return res.status(401).json({ error: 'يرجى تسجيل الدخول أولاً.' });
+  }
+  try {
+    const decoded = await getAuth().verifyIdToken(token);
+    if (!decoded.email_verified || decoded.email !== 'kosaiabdallh2000@gmail.com') {
+      return res.status(403).json({ error: 'هذا الإجراء مقتصر على المالك الأساسي فقط.' });
+    }
+  } catch {
+    return res.status(401).json({ error: 'جلسة الدخول غير صالحة.' });
+  }
+
+  try {
+    const zipBuffer = buildProjectZipBuffer(__dirname);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="eileen-store-project.zip"');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.send(zipBuffer);
+  } catch {
+    return res.status(500).json({ error: 'تعذر إنشاء الملف المضغوط.' });
+  }
+});
+
 app.post('/api/auth/verify', rateLimit(30, 60_000), async (req, res) => {
   if (!firebaseProjectId) {
     return res.status(503).json({ error: 'Firebase project not configured' });
@@ -586,7 +804,7 @@ app.post('/api/orders/notify', rateLimit(20, 60_000), async (req, res) => {
 
 app.get('/sitemap.xml', (_req, res) => {
   const baseUrl = process.env.APP_URL || 'http://localhost:3000';
-  const routes = ['/', '/products', '/categories', '/track-order', '/about', '/contact'];
+  const routes = ['/', '/products', '/categories', '/track-order', '/about', '/policies/shipping', '/contact'];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${routes.map((r) => `  <url><loc>${escapeHtml(baseUrl)}${r}</loc></url>`).join('\n')}
