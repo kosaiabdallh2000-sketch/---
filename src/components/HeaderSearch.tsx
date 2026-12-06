@@ -22,6 +22,10 @@ interface HeaderSearchProps {
 function SuggestionThumbnail({ src, alt }: { src?: string | null; alt: string }) {
   const [failed, setFailed] = useState(false);
 
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
   if (!src || failed) {
     return (
       <div className="w-11 h-11 rounded-lg bg-[#F3F2F7] border border-[#E6E4EE] flex items-center justify-center shrink-0">

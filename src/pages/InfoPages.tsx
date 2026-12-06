@@ -79,6 +79,9 @@ export function PolicyPage({
   const hasLegacyAbout = Boolean(
     settings.aboutAr && /الضفة|West Bank|فلسطينية/i.test(settings.aboutAr)
   );
+  const hasLegacyTerms = Boolean(
+    settings.termsAr && /الدفع عند الاستلام|Cash on Delivery/i.test(settings.termsAr)
+  );
 
   const contentMap = {
     about: {
@@ -102,8 +105,8 @@ export function PolicyPage({
     terms: {
       title: t.info.termsTitle,
       body:
-        lang === 'ar'
-          ? settings.termsAr || t.info.termsFallback
+        lang === 'ar' && settings.termsAr && !hasLegacyTerms
+          ? settings.termsAr
           : t.info.termsFallback,
     },
     returns: {

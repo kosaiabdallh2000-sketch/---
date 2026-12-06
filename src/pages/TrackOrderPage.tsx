@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, PackageSearch } from 'lucide-react';
+import { CheckCircle2, Clock, PackageSearch } from 'lucide-react';
 import { useLocale } from '../context/LocaleContext';
 import { formatIls, formatUsd } from '../lib/commerce';
 import { lookupOrderTracking } from '../services/storefrontService';
@@ -70,6 +70,11 @@ export function OrderConfirmationPage({
               {formatUsd(summary.grandTotalUsd)} (≈ {formatIls(summary.estimatedTotalIls)})
             </span>
           </div>
+        </div>
+
+        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 text-start leading-relaxed">
+          <Clock className="w-4 h-4 text-[#EA580C] shrink-0 mt-0.5" />
+          <p>{t.checkout.verificationNotice}</p>
         </div>
 
         <div className="flex flex-wrap gap-3 justify-center pt-2">
@@ -243,6 +248,17 @@ export function TrackOrderPage() {
                 {formatUsd(result.grandTotalUsd)} (≈ {formatIls(result.estimatedTotalIls)})
               </p>
             </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-lg bg-[#F8F6FC] border border-[#E6E4EE] px-3.5 py-2.5 text-xs">
+            <span className="text-[#5A546B]">{t.checkout.paymentTitle}</span>
+            <span className="font-semibold text-[#5B148C]">
+              {result.paymentStatus === 'paid'
+                ? '✓ Paid / مؤكد'
+                : result.paymentStatus === 'refunded'
+                  ? 'Refunded / مسترد'
+                  : 'Pending Verification / بانتظار التحقق من التحويل'}
+            </span>
           </div>
         </div>
       )}

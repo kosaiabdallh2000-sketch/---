@@ -236,7 +236,7 @@ service cloud.firestore {
 
     function isValidOrder(d) {
       return d.keys().hasAll(['orderNumber', 'trackingLookupId', 'isGuest', 'customerSnapshot', 'shippingAddressSnapshot', 'items', 'productIds', 'currency', 'usdToIlsRateSnapshot', 'subtotalUsd', 'discountUsd', 'shippingFeeUsd', 'grandTotalUsd', 'estimatedTotalIls', 'paymentMethod', 'paymentStatus', 'orderStatus', 'idempotencyKey', 'createdAt', 'updatedAt'])
-        && d.keys().hasOnly(['orderNumber', 'trackingLookupId', 'isGuest', 'customerId', 'customerSnapshot', 'shippingAddressSnapshot', 'items', 'productIds', 'currency', 'usdToIlsRateSnapshot', 'subtotalUsd', 'discountUsd', 'couponCode', 'shippingFeeUsd', 'grandTotalUsd', 'estimatedTotalIls', 'paymentMethod', 'paymentStatus', 'paymentReference', 'orderStatus', 'idempotencyKey', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['orderNumber', 'trackingLookupId', 'isGuest', 'customerId', 'customerSnapshot', 'shippingAddressSnapshot', 'items', 'productIds', 'currency', 'usdToIlsRateSnapshot', 'subtotalUsd', 'discountUsd', 'couponCode', 'shippingFeeUsd', 'shippingOption', 'grandTotalUsd', 'estimatedTotalIls', 'paymentMethod', 'paymentStatus', 'paymentReference', 'cryptoNetwork', 'cryptoWalletAddress', 'transactionHash', 'paymentProofName', 'paymentProofDataUrl', 'orderStatus', 'idempotencyKey', 'createdAt', 'updatedAt'])
         && d.orderNumber is string && d.orderNumber.size() >= 4 && d.orderNumber.size() <= 40
         && isValidId(d.trackingLookupId) && d.trackingLookupId.size() >= 12
         && d.isGuest is bool
@@ -251,11 +251,17 @@ service cloud.firestore {
         && d.discountUsd is number && d.discountUsd >= 0
         && (!('couponCode' in d) || d.couponCode == null || (d.couponCode is string && d.couponCode.size() <= 40))
         && d.shippingFeeUsd is number && d.shippingFeeUsd >= 0
+        && (!('shippingOption' in d) || d.shippingOption == null || d.shippingOption in ['standard', 'express'])
         && d.grandTotalUsd is number && d.grandTotalUsd > 0
         && d.estimatedTotalIls is number && d.estimatedTotalIls > 0
-        && d.paymentMethod in ['cod', 'bank_transfer']
+        && d.paymentMethod in ['crypto', 'bank_transfer', 'cod']
         && d.paymentStatus in ['unpaid', 'pending_verification', 'paid', 'refunded']
         && (!('paymentReference' in d) || d.paymentReference == null || (d.paymentReference is string && d.paymentReference.size() <= 200))
+        && (!('cryptoNetwork' in d) || d.cryptoNetwork == null || d.cryptoNetwork in ['BTC', 'USDT_TRC20', 'BNB_BEP20'])
+        && (!('cryptoWalletAddress' in d) || d.cryptoWalletAddress == null || (d.cryptoWalletAddress is string && d.cryptoWalletAddress.size() <= 120))
+        && (!('transactionHash' in d) || d.transactionHash == null || (d.transactionHash is string && d.transactionHash.size() <= 200))
+        && (!('paymentProofName' in d) || d.paymentProofName == null || (d.paymentProofName is string && d.paymentProofName.size() <= 180))
+        && (!('paymentProofDataUrl' in d) || d.paymentProofDataUrl == null || (d.paymentProofDataUrl is string && d.paymentProofDataUrl.size() <= 220000))
         && d.orderStatus in ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned']
         && d.idempotencyKey is string && d.idempotencyKey.size() >= 8 && d.idempotencyKey.size() <= 128
         && d.createdAt is timestamp
@@ -320,13 +326,18 @@ service cloud.firestore {
 
     function isValidShippingZone(d) {
       return d.keys().hasAll(['nameAr', 'nameEn', 'regionGroup', 'feeUsd', 'estimatedDaysTextAr', 'isActive', 'createdAt', 'updatedAt'])
-        && d.keys().hasOnly(['nameAr', 'nameEn', 'regionGroup', 'feeUsd', 'freeShippingThresholdUsd', 'estimatedDaysTextAr', 'isActive', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['nameAr', 'nameEn', 'regionGroup', 'countryCode', 'feeUsd', 'expressFeeUsd', 'freeShippingThresholdUsd', 'estimatedDaysTextAr', 'estimatedDaysTextEn', 'expressDaysTextAr', 'expressDaysTextEn', 'isActive', 'createdAt', 'updatedAt'])
         && d.nameAr is string && d.nameAr.size() >= 2 && d.nameAr.size() <= 100
         && d.nameEn is string && d.nameEn.size() >= 2 && d.nameEn.size() <= 100
-        && d.regionGroup in ['west_bank_cities', 'west_bank_villages', 'jerusalem', 'other']
+        && d.regionGroup in ['west_bank_cities', 'west_bank_villages', 'jerusalem', 'middle_east', 'europe', 'americas', 'international', 'other']
+        && (!('countryCode' in d) || d.countryCode == null || (d.countryCode is string && d.countryCode.size() >= 2 && d.countryCode.size() <= 4))
         && d.feeUsd is number && d.feeUsd >= 0
+        && (!('expressFeeUsd' in d) || d.expressFeeUsd == null || (d.expressFeeUsd is number && d.expressFeeUsd >= 0))
         && (!('freeShippingThresholdUsd' in d) || d.freeShippingThresholdUsd == null || (d.freeShippingThresholdUsd is number && d.freeShippingThresholdUsd >= 0))
         && d.estimatedDaysTextAr is string && d.estimatedDaysTextAr.size() >= 2 && d.estimatedDaysTextAr.size() <= 80
+        && (!('estimatedDaysTextEn' in d) || d.estimatedDaysTextEn == null || (d.estimatedDaysTextEn is string && d.estimatedDaysTextEn.size() <= 80))
+        && (!('expressDaysTextAr' in d) || d.expressDaysTextAr == null || (d.expressDaysTextAr is string && d.expressDaysTextAr.size() <= 80))
+        && (!('expressDaysTextEn' in d) || d.expressDaysTextEn == null || (d.expressDaysTextEn is string && d.expressDaysTextEn.size() <= 80))
         && d.isActive is bool
         && d.createdAt is timestamp
         && d.updatedAt is timestamp;
@@ -370,12 +381,12 @@ service cloud.firestore {
         && d.usdToIlsRate is number && d.usdToIlsRate > 0
         && d.codEnabled is bool
         && d.bankTransferEnabled is bool
-        && (!('bankDetailsAr' in d) || (d.bankDetailsAr is string && d.bankDetailsAr.size() <= 600))
+        && (!('bankDetailsAr' in d) || d.bankDetailsAr == null || (d.bankDetailsAr is string && d.bankDetailsAr.size() <= 600))
         && d.maxGuestCodUsd is number && d.maxGuestCodUsd >= 0
-        && (!('aboutAr' in d) || (d.aboutAr is string && d.aboutAr.size() <= 2500))
-        && (!('privacyAr' in d) || (d.privacyAr is string && d.privacyAr.size() <= 2500))
-        && (!('termsAr' in d) || (d.termsAr is string && d.termsAr.size() <= 2500))
-        && (!('returnPolicyAr' in d) || (d.returnPolicyAr is string && d.returnPolicyAr.size() <= 2500))
+        && (!('aboutAr' in d) || d.aboutAr == null || (d.aboutAr is string && d.aboutAr.size() <= 2500))
+        && (!('privacyAr' in d) || d.privacyAr == null || (d.privacyAr is string && d.privacyAr.size() <= 2500))
+        && (!('termsAr' in d) || d.termsAr == null || (d.termsAr is string && d.termsAr.size() <= 2500))
+        && (!('returnPolicyAr' in d) || d.returnPolicyAr == null || (d.returnPolicyAr is string && d.returnPolicyAr.size() <= 2500))
         && d.updatedAt is timestamp;
     }
 
@@ -386,7 +397,7 @@ service cloud.firestore {
         && d.recipientId is string && d.recipientId.size() >= 1 && d.recipientId.size() <= 128
         && d.titleAr is string && d.titleAr.size() >= 2 && d.titleAr.size() <= 120
         && d.bodyAr is string && d.bodyAr.size() <= 400
-        && (!('linkUrl' in d) || (d.linkUrl is string && d.linkUrl.size() <= 200))
+        && (!('linkUrl' in d) || d.linkUrl == null || (d.linkUrl is string && d.linkUrl.size() <= 200))
         && d.isRead is bool
         && d.createdAt is timestamp;
     }
@@ -426,7 +437,6 @@ service cloud.firestore {
         allow create: if isValidId(userId) && isValidId(addressId) && isOwner(userId)
           && isValidUserAddress(incoming())
           && incoming().userId == request.auth.uid
-          && exists(/databases/$(database)/documents/shipping_zones/$(incoming().zoneId))
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
         allow update: if isValidId(userId) && isValidId(addressId) && isOwner(userId)
@@ -632,7 +642,12 @@ service cloud.firestore {
       allow create: if isValidId(orderId)
         && isValidOrder(incoming())
         && incoming().orderStatus == 'pending'
-        && incoming().paymentStatus in ['unpaid', 'pending_verification']
+        && incoming().paymentMethod in ['crypto', 'bank_transfer']
+        && incoming().paymentStatus == 'pending_verification'
+        && (incoming().paymentMethod != 'crypto'
+          || (incoming().cryptoNetwork in ['BTC', 'USDT_TRC20', 'BNB_BEP20']
+            && incoming().cryptoWalletAddress is string && incoming().cryptoWalletAddress.size() >= 20
+            && incoming().transactionHash is string && incoming().transactionHash.size() >= 6))
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && existsAfter(/databases/$(database)/documents/order_tracking/$(incoming().trackingLookupId))
@@ -645,6 +660,7 @@ service cloud.firestore {
         && incoming().orderNumber == existing().orderNumber
         && incoming().trackingLookupId == existing().trackingLookupId
         && incoming().isGuest == existing().isGuest
+        && incoming().paymentMethod == existing().paymentMethod
         && incoming().updatedAt == request.time
         && (
           hasStaffRole(['admin', 'order_manager', 'customer_support']) ||

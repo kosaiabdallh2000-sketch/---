@@ -227,13 +227,13 @@ export async function seedInitialStoreCatalog(actor: EmployeeRecord): Promise<bo
     contactEmail: 'alinsh@alinsh.net',
     baseCurrency: 'USD',
     usdToIlsRate: 3.7,
-    codEnabled: true,
+    codEnabled: false,
     bankTransferEnabled: true,
-    bankDetailsAr: 'تحويل بنكي / محفظة محلية: يرجى تزويدنا برقم المرجع بعد التحويل عبر رقم التواصل الرسمي أو إدخاله في خانة المرجع.',
+    bankDetailsAr: 'تحويل بنكي أو عملات رقمية (BTC / USDT TRC20 / BNB BEP20): يرجى إرفاق رقم المعاملة وإثبات التحويل لإتمام التحقق وتأكيد الطلب.',
     maxGuestCodUsd: 400,
     aboutAr: 'متجر إيلين الإلكتروني منصة تسوق متعددة المنتجات توفر تشكيلة مختارة من الأزياء والإكسسوارات والعطور والإلكترونيات ومستلزمات المنزل بتسعير شفاف بالدولار وتوصيل سريع وموثوق لكافة أنحاء العالم.',
     privacyAr: 'نلتزم في متجر إيلين بحماية بياناتك الشخصية وعدم مشاركتها مع أي طرف خارجي باستثناء ما يلزم لإتمام التوصيل.',
-    termsAr: 'الأسعار معروضة بالدولار الأمريكي مع توضيح المعادل الاسترشادي بالشيكل عند الدفع عند الاستلام.',
+    termsAr: 'الأسعار معروضة بالدولار الأمريكي مع تحويل فوري لعملة الزائر، ويتم تأكيد الدفع بالعملات الرقمية أو التحويل البنكي بعد التحقق الفعلي من وصول الحوالة.',
     returnPolicyAr: 'يمكن استبدال أو استرجاع المنتجات خلال 7 أيام من الاستلام بحالتها الأصلية غير المستخدمة.',
     updatedAt: serverTimestamp(),
   });
@@ -299,41 +299,55 @@ export async function seedInitialStoreCatalog(actor: EmployeeRecord): Promise<bo
   }
   await batch2.commit();
 
-  // Batch 3: variants, inventory, costs, audit log
-  const batch3 = writeBatch(db);
+  // Batch 3+: chunk variants, inventory, costs, and audit log under Firestore 500-op batch limit
+  type BatchOp = (b: ReturnType<typeof writeBatch>) => void;
+  const ops: BatchOp[] = [];
   for (const v of demo.variants) {
     const { id, ...rest } = v;
-    batch3.set(doc(db, 'product_variants', id), {
-      ...rest,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    ops.push((b) =>
+      b.set(doc(db, 'product_variants', id), {
+        ...rest,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
   }
   for (const inv of demo.inventory) {
-    batch3.set(doc(db, 'inventory', inv.variantId), {
-      ...inv,
-      updatedAt: serverTimestamp(),
-    });
+    ops.push((b) =>
+      b.set(doc(db, 'inventory', inv.variantId), {
+        ...inv,
+        updatedAt: serverTimestamp(),
+      })
+    );
   }
   for (const cost of demo.costs) {
-    batch3.set(doc(db, 'product_costs', cost.variantId), {
-      ...cost,
-      updatedAt: serverTimestamp(),
-    });
+    ops.push((b) =>
+      b.set(doc(db, 'product_costs', cost.variantId), {
+        ...cost,
+        updatedAt: serverTimestamp(),
+      })
+    );
   }
+  ops.push((b) =>
+    b.set(doc(db, 'audit_logs', `log_bootstrap_${Date.now()}`), {
+      actorUid: actor.uid,
+      actorEmail: actor.email,
+      actorRole: actor.roleId,
+      action: 'store.bootstrap',
+      resourceType: 'store_settings',
+      resourceId: 'main',
+      summaryAr: 'تهيئة كتالوج متجر إيلين بالألوان والمقاسات ومناطق الشحن العالمية',
+      createdAt: serverTimestamp(),
+    })
+  );
 
-  batch3.set(doc(db, 'audit_logs', `log_bootstrap_${Date.now()}`), {
-    actorUid: actor.uid,
-    actorEmail: actor.email,
-    actorRole: actor.roleId,
-    action: 'store.bootstrap',
-    resourceType: 'store_settings',
-    resourceId: 'main',
-    summaryAr: 'تهيئة كتالوج متجر إيلين بالألوان والمقاسات ومناطق الشحن العالمية',
-    createdAt: serverTimestamp(),
-  });
-
-  await batch3.commit();
+  for (let i = 0; i < ops.length; i += 400) {
+    const chunkBatch = writeBatch(db);
+    for (const apply of ops.slice(i, i + 400)) {
+      apply(chunkBatch);
+    }
+    await chunkBatch.commit();
+  }
   return true;
   })();
 
@@ -414,39 +428,53 @@ export async function syncDemoCatalogProducts(actor: EmployeeRecord, force = fal
     }
     await batch2.commit();
 
-    const batch3 = writeBatch(db);
+    type SyncOp = (b: ReturnType<typeof writeBatch>) => void;
+    const syncOps: SyncOp[] = [];
     for (const v of demo.variants) {
       const { id, ...rest } = v;
       const ref = doc(db, 'product_variants', id);
       if (existingVariants.has(id)) {
-        batch3.update(ref, { ...rest, updatedAt: serverTimestamp() });
+        syncOps.push((b) => b.update(ref, { ...rest, updatedAt: serverTimestamp() }));
       } else {
-        batch3.set(ref, { ...rest, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+        syncOps.push((b) => b.set(ref, { ...rest, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
       }
     }
     for (const inv of demo.inventory) {
-      batch3.set(doc(db, 'inventory', inv.variantId), {
-        ...inv,
-        updatedAt: serverTimestamp(),
-      });
+      syncOps.push((b) =>
+        b.set(doc(db, 'inventory', inv.variantId), {
+          ...inv,
+          updatedAt: serverTimestamp(),
+        })
+      );
     }
     for (const cost of demo.costs) {
-      batch3.set(doc(db, 'product_costs', cost.variantId), {
-        ...cost,
-        updatedAt: serverTimestamp(),
-      });
+      syncOps.push((b) =>
+        b.set(doc(db, 'product_costs', cost.variantId), {
+          ...cost,
+          updatedAt: serverTimestamp(),
+        })
+      );
     }
-    batch3.set(doc(db, 'audit_logs', `log_demo_sync_${Date.now()}`), {
-      actorUid: actor.uid,
-      actorEmail: actor.email,
-      actorRole: actor.roleId,
-      action: 'catalog.demo_synced',
-      resourceType: 'products',
-      resourceId: 'demo_bundle',
-      summaryAr: 'مزامنة وإثراء المنتجات التجريبية بالألوان والمقاسات في قاعدة البيانات',
-      createdAt: serverTimestamp(),
-    });
-    await batch3.commit();
+    syncOps.push((b) =>
+      b.set(doc(db, 'audit_logs', `log_demo_sync_${Date.now()}`), {
+        actorUid: actor.uid,
+        actorEmail: actor.email,
+        actorRole: actor.roleId,
+        action: 'catalog.demo_synced',
+        resourceType: 'products',
+        resourceId: 'demo_bundle',
+        summaryAr: 'مزامنة وإثراء المنتجات التجريبية بالألوان والمقاسات في قاعدة البيانات',
+        createdAt: serverTimestamp(),
+      })
+    );
+
+    for (let i = 0; i < syncOps.length; i += 400) {
+      const chunkBatch = writeBatch(db);
+      for (const apply of syncOps.slice(i, i + 400)) {
+        apply(chunkBatch);
+      }
+      await chunkBatch.commit();
+    }
     return true;
   })();
 
@@ -653,11 +681,9 @@ export async function adminUpdateOrderStatus(params: {
 
       const nextPaymentStatus =
         params.paymentStatus ||
-        (params.nextStatus === 'delivered' && params.order.paymentMethod === 'cod'
-          ? 'paid'
-          : params.nextStatus === 'returned' && params.order.paymentStatus === 'paid'
-            ? 'refunded'
-            : params.order.paymentStatus);
+        (params.nextStatus === 'returned' && params.order.paymentStatus === 'paid'
+          ? 'refunded'
+          : params.order.paymentStatus);
 
       tx.update(ordRef, {
         orderStatus: params.nextStatus,
@@ -670,7 +696,7 @@ export async function adminUpdateOrderStatus(params: {
         updatedAt: serverTimestamp(),
       });
 
-      for (const r of invReads) {
+      for (const [idx, r] of invReads.entries()) {
         const qtyAfter = r.inv.qtyOnHand + r.qty;
         tx.update(doc(db, 'inventory', r.variantId), {
           qtyOnHand: qtyAfter,
@@ -681,7 +707,7 @@ export async function adminUpdateOrderStatus(params: {
           inStock: true,
           updatedAt: serverTimestamp(),
         });
-        const movId = `mov_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const movId = `mov_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 7)}`;
         tx.set(doc(db, 'inventory_movements', movId), {
           variantId: r.variantId,
           productId: r.productId,
@@ -691,7 +717,7 @@ export async function adminUpdateOrderStatus(params: {
           qtyBefore: r.inv.qtyOnHand,
           qtyAfter,
           referenceId: params.order.id,
-          note: `استرداد مخزون للطلب ${params.order.orderNumber} (${params.nextStatus})`,
+          note: `استرداد مخزون للطلب ${params.order.orderNumber} (${params.nextStatus})`.slice(0, 300),
           actorUid: params.actor.uid,
           createdAt: serverTimestamp(),
         });
@@ -707,6 +733,44 @@ export async function adminUpdateOrderStatus(params: {
     });
   } catch (err) {
     if (err instanceof Error && !err.message.includes('permission')) throw err;
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function adminVerifyOrderPayment(params: {
+  actor: EmployeeRecord;
+  order: OrderRecord;
+  paymentStatus: PaymentStatus;
+  alsoConfirmOrder?: boolean;
+}) {
+  const path = `orders/${params.order.id}`;
+  try {
+    const nextOrderStatus =
+      params.alsoConfirmOrder && params.order.orderStatus === 'pending'
+        ? 'confirmed'
+        : params.order.orderStatus;
+
+    await runTransaction(db, async (tx) => {
+      tx.update(doc(db, 'orders', params.order.id), {
+        paymentStatus: params.paymentStatus,
+        orderStatus: nextOrderStatus,
+        updatedAt: serverTimestamp(),
+      });
+      tx.update(doc(db, 'order_tracking', params.order.trackingLookupId), {
+        paymentStatus: params.paymentStatus,
+        orderStatus: nextOrderStatus,
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    await writeAuditLog({
+      actor: params.actor,
+      action: 'order.payment_verified',
+      resourceType: 'orders',
+      resourceId: params.order.id,
+      summaryAr: `تحديث حالة دفع الطلب ${params.order.orderNumber} إلى ${params.paymentStatus}`,
+    });
+  } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
 }
@@ -947,14 +1011,23 @@ export async function adminAdjustInventory(params: {
   const cleanQty = Math.max(0, Math.round(params.newQty));
   const delta = cleanQty - params.inv.qtyOnHand;
   try {
+    const productInvSnap = await getDocs(
+      query(collection(db, 'inventory'), where('productId', '==', params.inv.productId))
+    );
+    const totalProductStock = productInvSnap.docs.reduce((sum, d) => {
+      if (d.id === params.inv.variantId) return sum + cleanQty;
+      const item = d.data() as InventoryItem;
+      return sum + Math.max(0, Math.round(item.qtyOnHand || 0));
+    }, 0);
+
     const batch = writeBatch(db);
     batch.update(doc(db, 'inventory', params.inv.variantId), {
       qtyOnHand: cleanQty,
       updatedAt: serverTimestamp(),
     });
     batch.update(doc(db, 'products', params.inv.productId), {
-      totalStock: cleanQty,
-      inStock: cleanQty > 0,
+      totalStock: totalProductStock,
+      inStock: totalProductStock > 0,
       updatedAt: serverTimestamp(),
     });
     const movId = `mov_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -1080,12 +1153,29 @@ export async function adminUpdateZone(
   zone: ShippingZone,
   feeUsd: number,
   freeThresholdUsd: number | null,
-  isActive: boolean
+  isActive: boolean,
+  extra?: {
+    expressFeeUsd?: number | null;
+    estimatedDaysTextAr?: string;
+    estimatedDaysTextEn?: string;
+    expressDaysTextAr?: string | null;
+    expressDaysTextEn?: string | null;
+  }
 ) {
   try {
     await updateDoc(doc(db, 'shipping_zones', zone.id), {
       feeUsd: roundMoney(feeUsd),
+      expressFeeUsd:
+        extra?.expressFeeUsd !== undefined
+          ? extra.expressFeeUsd != null
+            ? roundMoney(extra.expressFeeUsd)
+            : null
+          : zone.expressFeeUsd ?? null,
       freeShippingThresholdUsd: freeThresholdUsd != null ? roundMoney(freeThresholdUsd) : null,
+      estimatedDaysTextAr: extra?.estimatedDaysTextAr?.trim() || zone.estimatedDaysTextAr,
+      estimatedDaysTextEn: extra?.estimatedDaysTextEn?.trim() || zone.estimatedDaysTextEn || null,
+      expressDaysTextAr: extra?.expressDaysTextAr?.trim() || zone.expressDaysTextAr || null,
+      expressDaysTextEn: extra?.expressDaysTextEn?.trim() || zone.expressDaysTextEn || null,
       isActive,
       updatedAt: serverTimestamp(),
     });
@@ -1094,25 +1184,146 @@ export async function adminUpdateZone(
       action: 'shipping_zone.updated',
       resourceType: 'shipping_zones',
       resourceId: zone.id,
-      summaryAr: `تحديث رسوم التوصيل لمنطقة ${zone.nameAr} إلى $${feeUsd}`,
+      summaryAr: `تحديث أسعار ومدة الشحن لمنطقة ${zone.nameAr} إلى $${feeUsd}`,
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `shipping_zones/${zone.id}`);
   }
 }
 
-export async function adminSaveSettings(actor: EmployeeRecord, settings: StoreSettings) {
+export async function adminUpsertShippingZone(
+  actor: EmployeeRecord,
+  data: Omit<ShippingZone, 'id'> & { id?: string }
+) {
+  const zoneId =
+    data.id ||
+    (data.countryCode
+      ? `zone_country_${data.countryCode.toUpperCase()}`
+      : `zone_custom_${Date.now()}`);
   try {
-    await setDoc(doc(db, 'store_settings', 'main'), {
-      ...settings,
+    const existingSnap = await getDoc(doc(db, 'shipping_zones', zoneId));
+    const payload = {
+      nameAr: data.nameAr.trim().slice(0, 100),
+      nameEn: data.nameEn.trim().slice(0, 100),
+      regionGroup: data.regionGroup,
+      countryCode: data.countryCode ? data.countryCode.toUpperCase().slice(0, 4) : null,
+      feeUsd: roundMoney(data.feeUsd),
+      expressFeeUsd: data.expressFeeUsd != null ? roundMoney(data.expressFeeUsd) : null,
+      freeShippingThresholdUsd:
+        data.freeShippingThresholdUsd != null ? roundMoney(data.freeShippingThresholdUsd) : null,
+      estimatedDaysTextAr: data.estimatedDaysTextAr.trim().slice(0, 80),
+      estimatedDaysTextEn: data.estimatedDaysTextEn?.trim().slice(0, 80) || null,
+      expressDaysTextAr: data.expressDaysTextAr?.trim().slice(0, 80) || null,
+      expressDaysTextEn: data.expressDaysTextEn?.trim().slice(0, 80) || null,
+      isActive: data.isActive,
       updatedAt: serverTimestamp(),
+    };
+    if (existingSnap.exists()) {
+      await updateDoc(doc(db, 'shipping_zones', zoneId), payload);
+    } else {
+      await setDoc(doc(db, 'shipping_zones', zoneId), {
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+    }
+    await writeAuditLog({
+      actor,
+      action: 'shipping_zone.upserted',
+      resourceType: 'shipping_zones',
+      resourceId: zoneId,
+      summaryAr: `حفظ إعدادات الشحن المخصصة: ${data.nameAr} ($${data.feeUsd})`,
     });
+    return zoneId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `shipping_zones/${zoneId}`);
+  }
+}
+
+export async function adminSyncInternationalZones(actor: EmployeeRecord) {
+  try {
+    const snap = await getDocs(collection(db, 'shipping_zones'));
+    const existingIds = new Set(snap.docs.map((d) => d.id));
+    const legacyRe = /الضفة|القدس|Jerusalem|West Bank|بيت لحم|رام الله|الخليل|جنين|طولكرم|نابلس|أريحا/i;
+    const legacyIdRe = /^zone_(wb_|jerusalem|jenin)/i;
+
+    const batch = writeBatch(db);
+    for (const d of snap.docs) {
+      const data = d.data() as Partial<ShippingZone>;
+      if (
+        legacyIdRe.test(d.id) ||
+        legacyRe.test(data.nameAr || '') ||
+        legacyRe.test(data.nameEn || '')
+      ) {
+        batch.update(doc(db, 'shipping_zones', d.id), {
+          isActive: false,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
+    for (const z of DEMO_ZONES) {
+      const { id, ...rest } = z;
+      const ref = doc(db, 'shipping_zones', id);
+      if (existingIds.has(id)) {
+        batch.update(ref, {
+          ...rest,
+          isActive: true,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(ref, {
+          ...rest,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
+    await batch.commit();
+    await writeAuditLog({
+      actor,
+      action: 'shipping_zones.synced_global',
+      resourceType: 'shipping_zones',
+      resourceId: 'global_sync',
+      summaryAr: 'مزامنة مناطق الشحن العالمية وتعطيل المناطق المحلية القديمة (القدس/الضفة)',
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'shipping_zones');
+  }
+}
+
+export async function adminSaveSettings(actor: EmployeeRecord, settings: StoreSettings) {
+  const rate = Number(settings.usdToIlsRate);
+  if (!Number.isFinite(rate) || rate <= 0) {
+    throw new Error('سعر الصرف يجب أن يكون رقماً موجباً أكبر من صفر.');
+  }
+  const cleanPayload = {
+    storeNameAr: (settings.storeNameAr || 'متجر إيلين').trim().slice(0, 80) || 'متجر إيلين',
+    storeNameEn: (settings.storeNameEn || 'Eileen Store').trim().slice(0, 80) || 'Eileen Store',
+    contactPhone: (settings.contactPhone || '').trim().slice(0, 30),
+    whatsappNumber: (settings.whatsappNumber || '').trim().slice(0, 30),
+    contactEmail: (settings.contactEmail || '').trim().slice(0, 180),
+    baseCurrency: 'USD' as const,
+    usdToIlsRate: Math.round(rate * 1000) / 1000,
+    codEnabled: false,
+    bankTransferEnabled: Boolean(settings.bankTransferEnabled),
+    bankDetailsAr: settings.bankDetailsAr ? settings.bankDetailsAr.trim().slice(0, 600) : null,
+    maxGuestCodUsd: Math.max(0, Number(settings.maxGuestCodUsd) || 0),
+    aboutAr: settings.aboutAr ? settings.aboutAr.trim().slice(0, 2500) : null,
+    privacyAr: settings.privacyAr ? settings.privacyAr.trim().slice(0, 2500) : null,
+    termsAr: settings.termsAr ? settings.termsAr.trim().slice(0, 2500) : null,
+    returnPolicyAr: settings.returnPolicyAr ? settings.returnPolicyAr.trim().slice(0, 2500) : null,
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'store_settings', 'main'), cleanPayload);
     await writeAuditLog({
       actor,
       action: 'settings.updated',
       resourceType: 'store_settings',
       resourceId: 'main',
-      summaryAr: `تحديث إعدادات المتجر (سعر الصرف الاسترشادي: ${settings.usdToIlsRate} ₪)`,
+      summaryAr: `تحديث إعدادات المتجر (سعر الصرف الاسترشادي: ${cleanPayload.usdToIlsRate} ₪)`,
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, 'store_settings/main');

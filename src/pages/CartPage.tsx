@@ -1,34 +1,62 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Minus, Plus, Trash2, ArrowLeft, Globe } from 'lucide-react';
 import { useCatalog } from '../context/CatalogContext';
 import { useLocale } from '../context/LocaleContext';
 import { calculateShippingFee, formatIls, formatUsd } from '../lib/commerce';
+import { getProductTitle } from '../lib/i18n';
 import {
-  getProductTitle,
-  getZoneEstimatedDays,
-  getZoneName,
-  pickDefaultZoneForCountry,
-} from '../lib/i18n';
+  findCountryByCode,
+  formatConvertedPrice,
+  getDefaultCountryForLocale,
+  resolveCountryShippingZone,
+} from '../lib/worldCountries';
 import { useStore } from '../store/useStore';
 import { EmptyState, StoreImage } from '../components/UiPrimitives';
+import { CountrySelect } from '../components/CountrySelect';
 
 export function CartPage({ onNavigate }: { onNavigate: (path: string) => void }) {
-  const { products, zones, settings } = useCatalog();
+  const { products, zones, settings, exchangeRateMeta } = useCatalog();
   const { lang, t, geo } = useLocale();
   const { cart, updateCartQty, removeFromCart } = useStore();
-  const [previewZoneId, setPreviewZoneId] = useState('');
+
+  const defaultCountry = useMemo(
+    () => getDefaultCountryForLocale(geo?.countryCode, lang),
+    [geo?.countryCode, lang]
+  );
+  const [countryCode, setCountryCode] = useState(defaultCountry.code);
+  const [countryTouched, setCountryTouched] = useState(false);
 
   useEffect(() => {
-    if (!previewZoneId && zones.length > 0) {
-      const preferred = pickDefaultZoneForCountry(zones, geo?.countryCode);
-      if (preferred) setPreviewZoneId(preferred.id);
+    if (!countryTouched && geo?.countryCode) {
+      const match = findCountryByCode(geo.countryCode);
+      if (match) setCountryCode(match.code);
     }
-  }, [zones, previewZoneId, geo?.countryCode]);
+  }, [countryTouched, geo?.countryCode]);
+
+  const selectedCountry = useMemo(
+    () => findCountryByCode(countryCode) || defaultCountry,
+    [countryCode, defaultCountry]
+  );
+
+  const shippingResolved = useMemo(
+    () => resolveCountryShippingZone(selectedCountry, zones, lang, 'standard'),
+    [selectedCountry, zones, lang]
+  );
 
   const subtotalUsd = cart.reduce((s, i) => s + i.priceUsd * i.quantity, 0);
-  const selectedZone = zones.find((z) => z.id === previewZoneId) || zones[0] || null;
-  const shippingFeeUsd = calculateShippingFee(subtotalUsd, selectedZone);
+  const shippingFeeUsd = calculateShippingFee(
+    subtotalUsd,
+    shippingResolved.effectiveZone,
+    'standard'
+  );
   const totalUsd = subtotalUsd + shippingFeeUsd;
+
+  const localTotal = formatConvertedPrice(
+    totalUsd,
+    selectedCountry.currencyCode,
+    exchangeRateMeta.rates,
+    settings.usdToIlsRate
+  );
 
   if (cart.length === 0) {
     return (
@@ -112,24 +140,26 @@ export function CartPage({ onNavigate }: { onNavigate: (path: string) => void })
             <p>{t.product.shippingNotice}</p>
           </div>
 
-          {zones.length > 0 && (
-            <div>
-              <label className="block text-xs font-semibold text-[#5A546B] mb-1">
-                {t.cart.zonePreviewLabel}
-              </label>
-              <select
-                value={selectedZone?.id || ''}
-                onChange={(e) => setPreviewZoneId(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-[#E6E4EE] text-sm"
-              >
-                {zones.map((z) => (
-                  <option key={z.id} value={z.id}>
-                    {getZoneName(z, lang)} ({formatUsd(z.feeUsd)} · {getZoneEstimatedDays(z, lang)})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          <div>
+            <label className="block text-xs font-semibold text-[#5A546B] mb-1">
+              {t.cart.zonePreviewLabel}
+            </label>
+            <CountrySelect
+              valueCode={selectedCountry.code}
+              onChange={(c) => {
+                setCountryTouched(true);
+                setCountryCode(c.code);
+              }}
+              lang={lang}
+              searchPlaceholder={t.checkout.countrySearchPlaceholder}
+              arabGulfLabel={t.checkout.arabGulfGroup}
+              restWorldLabel={t.checkout.restWorldGroup}
+              renderCountryMeta={(c) => {
+                const r = resolveCountryShippingZone(c, zones, lang, 'standard');
+                return `${formatUsd(r.effectiveZone.feeUsd)} · ${r.estimatedDays}`;
+              }}
+            />
+          </div>
 
           <div className="space-y-2 text-sm pt-2 border-t border-[#E6E4EE]">
             <div className="flex justify-between">
@@ -139,7 +169,9 @@ export function CartPage({ onNavigate }: { onNavigate: (path: string) => void })
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#5A546B]">{t.cart.estimatedShipping}</span>
+              <span className="text-[#5A546B]">
+                {t.cart.estimatedShipping} ({shippingResolved.estimatedDays})
+              </span>
               <span dir="ltr" className="font-mono tabular-nums font-semibold">
                 {shippingFeeUsd === 0 ? t.product.freeShipping : formatUsd(shippingFeeUsd)}
               </span>
@@ -151,9 +183,11 @@ export function CartPage({ onNavigate }: { onNavigate: (path: string) => void })
               </span>
             </div>
             <div className="flex justify-between text-xs text-[#5A546B]">
-              <span>{t.cart.ilsEstimate}</span>
-              <span className="font-mono tabular-nums">
-                ≈ {formatIls(totalUsd * settings.usdToIlsRate)}
+              <span>
+                {t.cart.ilsEstimate} ({selectedCountry.currencyCode})
+              </span>
+              <span dir="ltr" className="font-mono tabular-nums font-semibold">
+                ≈ {selectedCountry.currencyCode !== 'USD' ? localTotal.formatted : formatIls(totalUsd * settings.usdToIlsRate)}
               </span>
             </div>
           </div>

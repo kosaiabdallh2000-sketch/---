@@ -25,6 +25,7 @@ import type {
   CartItem,
   Category,
   Coupon,
+  CryptoNetworkId,
   InventoryItem,
   OrderItemSnapshot,
   OrderRecord,
@@ -33,11 +34,15 @@ import type {
   ProductVariant,
   Promotion,
   ReviewRecord,
+  ShippingOptionSpeed,
   ShippingZone,
   StoreSettings,
   UserAddress,
   UserProfile,
 } from '../types/store';
+import { DEMO_ZONES } from '../data/demoCatalog';
+import { getCryptoWalletById } from '../lib/cryptoWallets';
+import { findCountryByCode, resolveCountryShippingZone } from '../lib/worldCountries';
 
 export async function fetchStoreSettings(): Promise<StoreSettings | null> {
   const path = 'store_settings/main';
@@ -405,6 +410,14 @@ export async function fetchMyOrders(uid: string): Promise<OrderRecord[]> {
   }
 }
 
+function isFirebaseSdkError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = (err as { code?: unknown }).code;
+  if (typeof code === 'string' && code.length > 0) return true;
+  const msg = (err as { message?: unknown }).message;
+  return typeof msg === 'string' && /permission|PERMISSION_DENIED|firestore/i.test(msg);
+}
+
 export async function submitProductReview(params: {
   userId: string;
   authorName: string;
@@ -445,6 +458,7 @@ export async function submitProductReview(params: {
       });
     });
   } catch (err) {
+    if (err instanceof Error && !isFirebaseSdkError(err)) throw err;
     handleFirestoreError(err, OperationType.WRITE, path);
   }
 }
@@ -455,11 +469,19 @@ export interface PlaceOrderInput {
   email: string;
   phone: string;
   zoneId: string;
+  countryCode?: string;
+  countryNameAr?: string;
+  shippingOption?: ShippingOptionSpeed;
   city: string;
   areaOrVillage: string;
   landmark: string;
   paymentMethod: PaymentMethod;
   paymentReference?: string;
+  cryptoNetwork?: CryptoNetworkId;
+  cryptoWalletAddress?: string;
+  transactionHash?: string;
+  paymentProofName?: string | null;
+  paymentProofDataUrl?: string | null;
   couponCode?: string;
   cartItems: CartItem[];
   idempotencyKey: string;
@@ -482,13 +504,20 @@ export async function placeOrderTransactional(
   if (!input.cartItems.length) {
     throw new Error('سلة المشتريات فارغة.');
   }
+  if (input.paymentMethod === 'crypto') {
+    const cleanTx = (input.transactionHash || '').trim();
+    if (cleanTx.length < 6) {
+      throw new Error('يرجى إدخال رقم المعاملة (Transaction Hash) للتحقق من التحويل.');
+    }
+  }
   const mergedMap = new Map<string, CartItem>();
   for (const item of input.cartItems) {
+    const cleanQty = Math.min(50, Math.max(1, Math.round(item.quantity || 1)));
     const existing = mergedMap.get(item.variantId);
     if (existing) {
-      existing.quantity += item.quantity;
+      existing.quantity = Math.min(50, existing.quantity + cleanQty);
     } else {
-      mergedMap.set(item.variantId, { ...item });
+      mergedMap.set(item.variantId, { ...item, quantity: cleanQty });
     }
   }
   const normalizedItems = Array.from(mergedMap.values());
@@ -518,10 +547,31 @@ export async function placeOrderTransactional(
         : settings?.usdToIlsRate || 3.7;
 
       const zoneSnap = await tx.get(doc(db, 'shipping_zones', input.zoneId));
-      if (!zoneSnap.exists()) {
+      const countryObj = input.countryCode ? findCountryByCode(input.countryCode) : undefined;
+      let zone: ShippingZone | null = null;
+      if (zoneSnap.exists()) {
+        zone = { id: zoneSnap.id, ...(zoneSnap.data() as Omit<ShippingZone, 'id'>) };
+      } else if (countryObj) {
+        const resolved = resolveCountryShippingZone(
+          countryObj,
+          DEMO_ZONES,
+          'ar',
+          input.shippingOption || 'standard'
+        );
+        zone = resolved.effectiveZone;
+      } else {
+        zone = DEMO_ZONES.find((z) => z.id === input.zoneId) || null;
+      }
+      if (!zone) {
         throw new Error('منطقة التوصيل المختارة غير صالحة.');
       }
-      const zone = { id: zoneSnap.id, ...(zoneSnap.data() as Omit<ShippingZone, 'id'>) };
+      const displayDestinationAr = (
+        countryObj?.nameAr ||
+        input.countryNameAr ||
+        zone.nameAr
+      )
+        .trim()
+        .slice(0, 100);
 
       let coupon: Coupon | null = null;
       const couponRef = couponKey ? doc(db, 'coupons', couponKey) : null;
@@ -595,34 +645,30 @@ export async function placeOrderTransactional(
         })
       );
 
+      const shippingOption: ShippingOptionSpeed =
+        input.shippingOption === 'express' ? 'express' : 'standard';
+
       const totals = calculateOrderTotals({
         items: orderItems,
         coupon,
         zone,
         usdToIlsRate,
+        shippingOption,
       });
 
       if (couponKey && totals.couponError) {
         throw new Error(totals.couponError);
       }
 
-      if (!input.user && settings?.maxGuestCodUsd && input.paymentMethod === 'cod') {
-        if (totals.grandTotalUsd > settings.maxGuestCodUsd) {
-          throw new Error(
-            `الحد الأقصى لطلبات الدفع عند الاستلام للضيوف هو $${settings.maxGuestCodUsd}. يرجى تسجيل الدخول أو اختيار التحويل البنكي.`
-          );
-        }
-      }
-
       // 3. ALL WRITES
       const productStockDeltas = new Map<string, { qty: number }>();
-      for (const { cartItem, inv } of variantReads) {
+      for (const [idx, { cartItem, inv }] of variantReads.entries()) {
         const qtyAfter = inv.qtyOnHand - cartItem.quantity;
         tx.update(doc(db, 'inventory', inv.variantId), {
           qtyOnHand: qtyAfter,
           updatedAt: serverTimestamp(),
         });
-        const movId = `mov_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const movId = `mov_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 7)}`;
         tx.set(doc(db, 'inventory_movements', movId), {
           variantId: inv.variantId,
           productId: inv.productId,
@@ -632,7 +678,7 @@ export async function placeOrderTransactional(
           qtyBefore: inv.qtyOnHand,
           qtyAfter,
           referenceId: orderId,
-          note: `خصم تلقائي للطلب ${orderNumber}`,
+          note: `خصم تلقائي للطلب ${orderNumber}`.slice(0, 300),
           actorUid: input.user?.uid || 'guest',
           createdAt: serverTimestamp(),
         });
@@ -658,8 +704,20 @@ export async function placeOrderTransactional(
         });
       }
 
-      const paymentStatus =
-        input.paymentMethod === 'bank_transfer' ? 'pending_verification' : 'unpaid';
+      // Never auto-confirm payment: always requires manual transfer verification
+      const paymentStatus = 'pending_verification';
+      const selectedWallet =
+        input.paymentMethod === 'crypto'
+          ? getCryptoWalletById(input.cryptoNetwork || 'USDT_TRC20')
+          : null;
+      const cleanTxHash =
+        input.paymentMethod === 'crypto'
+          ? (input.transactionHash || input.paymentReference || '').trim().slice(0, 200)
+          : null;
+      const cleanProofDataUrl =
+        input.paymentProofDataUrl && input.paymentProofDataUrl.length <= 215000
+          ? input.paymentProofDataUrl
+          : null;
 
       tx.set(doc(db, 'orders', orderId), {
         orderNumber,
@@ -674,7 +732,9 @@ export async function placeOrderTransactional(
         },
         shippingAddressSnapshot: {
           zoneId: zone.id,
-          zoneNameAr: zone.nameAr,
+          zoneNameAr: displayDestinationAr,
+          countryCode: countryObj?.code || input.countryCode || null,
+          countryNameAr: displayDestinationAr,
           city: input.city.trim().slice(0, 80),
           areaOrVillage: input.areaOrVillage.trim().slice(0, 100),
           landmark: input.landmark.trim().slice(0, 180),
@@ -688,11 +748,18 @@ export async function placeOrderTransactional(
         discountUsd: totals.discountUsd,
         couponCode: totals.discountUsd > 0 && coupon ? coupon.code : null,
         shippingFeeUsd: totals.shippingFeeUsd,
+        shippingOption,
         grandTotalUsd: totals.grandTotalUsd,
         estimatedTotalIls: totals.estimatedTotalIls,
         paymentMethod: input.paymentMethod,
         paymentStatus,
-        paymentReference: input.paymentReference?.trim().slice(0, 200) || null,
+        paymentReference:
+          cleanTxHash || input.paymentReference?.trim().slice(0, 200) || null,
+        cryptoNetwork: selectedWallet ? selectedWallet.id : null,
+        cryptoWalletAddress: selectedWallet ? selectedWallet.address : null,
+        transactionHash: cleanTxHash,
+        paymentProofName: input.paymentProofName?.trim().slice(0, 180) || null,
+        paymentProofDataUrl: cleanProofDataUrl,
         orderStatus: 'pending',
         idempotencyKey: input.idempotencyKey,
         createdAt: serverTimestamp(),
@@ -704,7 +771,7 @@ export async function placeOrderTransactional(
         orderNumber,
         orderStatus: 'pending',
         paymentStatus,
-        zoneNameAr: zone.nameAr,
+        zoneNameAr: displayDestinationAr,
         grandTotalUsd: totals.grandTotalUsd,
         estimatedTotalIls: totals.estimatedTotalIls,
         itemCount: orderItems.reduce((s, i) => s + i.quantity, 0),
@@ -716,8 +783,8 @@ export async function placeOrderTransactional(
       tx.set(doc(db, 'notifications', notifId), {
         recipientType: 'staff',
         recipientId: 'orders',
-        titleAr: `طلب جديد ${orderNumber}`,
-        bodyAr: `طلب بقيمة $${totals.grandTotalUsd.toFixed(2)} إلى ${zone.nameAr}`,
+        titleAr: `طلب جديد بانتظار التحقق ${orderNumber}`.slice(0, 120),
+        bodyAr: `طلب بقيمة $${totals.grandTotalUsd.toFixed(2)} إلى ${displayDestinationAr} (${input.city.trim()})`.slice(0, 400),
         linkUrl: `/admin/orders`,
         isRead: false,
         createdAt: serverTimestamp(),
@@ -739,7 +806,7 @@ export async function placeOrderTransactional(
         phoneLast4,
         grandTotalUsd: totals.grandTotalUsd,
         estimatedTotalIls: totals.estimatedTotalIls,
-        zoneNameAr: zone.nameAr,
+        zoneNameAr: displayDestinationAr,
       };
     });
 
@@ -759,7 +826,7 @@ export async function placeOrderTransactional(
 
     return result;
   } catch (err) {
-    if (err instanceof Error && !err.message.includes('permission')) {
+    if (err instanceof Error && !isFirebaseSdkError(err)) {
       throw err;
     }
     handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`);
@@ -819,6 +886,9 @@ export async function cancelMyPendingOrder(order: OrderRecord) {
       });
     });
   } catch (err) {
+    if (err instanceof Error && !isFirebaseSdkError(err)) {
+      throw err;
+    }
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
 }

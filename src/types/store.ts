@@ -15,8 +15,10 @@ export type OrderStatus =
   | 'cancelled'
   | 'returned';
 
-export type PaymentMethod = 'cod' | 'bank_transfer';
+export type PaymentMethod = 'crypto' | 'bank_transfer';
 export type PaymentStatus = 'unpaid' | 'pending_verification' | 'paid' | 'refunded';
+export type CryptoNetworkId = 'BTC' | 'USDT_TRC20' | 'BNB_BEP20';
+export type ShippingOptionSpeed = 'standard' | 'express';
 
 export type Permission =
   | 'dashboard.view'
@@ -128,10 +130,14 @@ export interface ShippingZone {
     | 'americas'
     | 'international'
     | 'other';
+  countryCode?: string | null;
   feeUsd: number;
   freeShippingThresholdUsd?: number | null;
   estimatedDaysTextAr: string;
   estimatedDaysTextEn?: string;
+  expressFeeUsd?: number | null;
+  expressDaysTextAr?: string | null;
+  expressDaysTextEn?: string | null;
   isActive: boolean;
 }
 
@@ -214,6 +220,8 @@ export interface OrderRecord {
   shippingAddressSnapshot: {
     zoneId: string;
     zoneNameAr: string;
+    countryCode?: string | null;
+    countryNameAr?: string | null;
     city: string;
     areaOrVillage: string;
     landmark: string;
@@ -227,11 +235,17 @@ export interface OrderRecord {
   discountUsd: number;
   couponCode?: string | null;
   shippingFeeUsd: number;
+  shippingOption?: ShippingOptionSpeed | null;
   grandTotalUsd: number;
   estimatedTotalIls: number;
-  paymentMethod: PaymentMethod;
+  paymentMethod: PaymentMethod | 'cod';
   paymentStatus: PaymentStatus;
   paymentReference?: string | null;
+  cryptoNetwork?: CryptoNetworkId | null;
+  cryptoWalletAddress?: string | null;
+  transactionHash?: string | null;
+  paymentProofName?: string | null;
+  paymentProofDataUrl?: string | null;
   orderStatus: OrderStatus;
   idempotencyKey: string;
   createdAt?: unknown;

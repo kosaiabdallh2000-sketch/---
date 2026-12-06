@@ -1,11 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { LogOut, MapPin, Package, Plus, Trash2, User as UserIcon } from 'lucide-react';
 import { sendEmailVerification } from 'firebase/auth';
 import { useAuth } from '../context/AuthContext';
-import { useCatalog } from '../context/CatalogContext';
 import { useLocale } from '../context/LocaleContext';
 import { formatIls, formatUsd } from '../lib/commerce';
-import { getZoneName } from '../lib/i18n';
+import {
+  findCountryByCode,
+  getDefaultCountryForLocale,
+} from '../lib/worldCountries';
+import { CUSTOM_CITY_SENTINEL, getCitiesForCountry } from '../lib/worldCities';
 import {
   cancelMyPendingOrder,
   deleteUserAddress,
@@ -17,12 +20,17 @@ import {
 import { useStore } from '../store/useStore';
 import type { OrderRecord, UserAddress } from '../types/store';
 import { EmptyState } from '../components/UiPrimitives';
+import { CountrySelect } from '../components/CountrySelect';
 
 export function AccountPage({ onNavigate }: { onNavigate: (path: string) => void }) {
   const { user, profile, employee, logout, refreshProfile } = useAuth();
-  const { zones } = useCatalog();
-  const { lang, t } = useLocale();
+  const { lang, t, geo } = useLocale();
   const { pushToast } = useStore();
+
+  const defaultCountry = useMemo(
+    () => getDefaultCountryForLocale(geo?.countryCode, lang),
+    [geo?.countryCode, lang]
+  );
 
   const [tab, setTab] = useState<'orders' | 'addresses' | 'profile'>('orders');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -34,8 +42,9 @@ export function AccountPage({ onNavigate }: { onNavigate: (path: string) => void
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [addrLabel, setAddrLabel] = useState('Home');
-  const [addrZoneId, setAddrZoneId] = useState(zones[0]?.id || '');
-  const [addrCity, setAddrCity] = useState('');
+  const [addrCountryCode, setAddrCountryCode] = useState(defaultCountry.code);
+  const [addrCityOption, setAddrCityOption] = useState('');
+  const [addrCustomCity, setAddrCustomCity] = useState('');
   const [addrArea, setAddrArea] = useState('');
   const [addrLandmark, setAddrLandmark] = useState('');
   const [addrPhone, setAddrPhone] = useState('');
@@ -47,9 +56,27 @@ export function AccountPage({ onNavigate }: { onNavigate: (path: string) => void
     }
   }, [profile]);
 
+  const selectedAddrCountry = useMemo(
+    () => findCountryByCode(addrCountryCode) || defaultCountry,
+    [addrCountryCode, defaultCountry]
+  );
+
+  const addrCities = useMemo(
+    () => getCitiesForCountry(selectedAddrCountry.code, lang),
+    [selectedAddrCountry.code, lang]
+  );
+
   useEffect(() => {
-    if (!addrZoneId && zones[0]) setAddrZoneId(zones[0].id);
-  }, [zones, addrZoneId]);
+    if (addrCities.length === 0) {
+      setAddrCityOption(CUSTOM_CITY_SENTINEL);
+      return;
+    }
+    setAddrCityOption((prev) =>
+      prev === CUSTOM_CITY_SENTINEL || addrCities.some((c) => c.value === prev)
+        ? prev
+        : addrCities[0].value
+    );
+  }, [addrCities]);
 
   useEffect(() => {
     if (!user) return;
@@ -77,9 +104,19 @@ export function AccountPage({ onNavigate }: { onNavigate: (path: string) => void
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanName = fullName.trim();
+    if (cleanName.length < 2) {
+      pushToast('error', lang === 'ar' ? 'يرجى إدخال الاسم الكامل (حرفان على الأقل).' : 'Full name must be at least 2 characters.');
+      return;
+    }
+    const cleanPhone = phone.trim();
+    if (cleanPhone && (cleanPhone.length < 7 || cleanPhone.length > 24)) {
+      pushToast('error', lang === 'ar' ? 'يرجى إدخال رقم هاتف صحيح.' : 'Please enter a valid phone number.');
+      return;
+    }
     setSavingProfile(true);
     try {
-      await updateUserProfileDetails(user.uid, fullName, phone || null, user.emailVerified);
+      await updateUserProfileDetails(user.uid, cleanName, cleanPhone || null, user.emailVerified);
       await refreshProfile();
       pushToast('success', lang === 'ar' ? 'تم تحديث بيانات الملف الشخصي.' : 'Profile updated.');
     } catch (err) {
@@ -91,20 +128,48 @@ export function AccountPage({ onNavigate }: { onNavigate: (path: string) => void
 
   const handleAddAddress = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!addrZoneId) return;
+    const cleanLabel = addrLabel.trim().slice(0, 40);
+    const resolvedCity = (
+      addrCityOption === CUSTOM_CITY_SENTINEL
+        ? addrCustomCity
+        : addrCityOption
+    ).trim().slice(0, 80);
+    const cleanArea = addrArea.trim().slice(0, 100);
+    const cleanLandmark = addrLandmark.trim().slice(0, 180);
+    const rawPhone = (addrPhone || phone || `${selectedAddrCountry.dialCode}501234567`).trim().slice(0, 24);
+
+    if (cleanLabel.length < 1 || resolvedCity.length < 2 || cleanArea.length < 2 || cleanLandmark.length < 2) {
+      pushToast(
+        'error',
+        lang === 'ar'
+          ? 'يرجى إكمال كافة حقول العنوان (التسمية، المدينة، الحي، وأقرب معلم).'
+          : 'Please complete all address fields (label, city, street, and landmark).'
+      );
+      return;
+    }
+    if (rawPhone.length < 7) {
+      pushToast(
+        'error',
+        lang === 'ar' ? 'يرجى إدخال رقم هاتف دولي صحيح.' : 'Please enter a valid phone number.'
+      );
+      return;
+    }
+
+    const safeZoneId = `zone_country_${selectedAddrCountry.code.toUpperCase()}`;
+
     try {
       await saveUserAddress(user.uid, {
-        label: addrLabel,
-        zoneId: addrZoneId,
-        city: addrCity,
-        areaOrVillage: addrArea,
-        landmark: addrLandmark,
-        phone: addrPhone || phone || '0590000000',
+        label: cleanLabel,
+        zoneId: safeZoneId,
+        city: resolvedCity,
+        areaOrVillage: cleanArea,
+        landmark: cleanLandmark,
+        phone: rawPhone,
         isDefault: addresses.length === 0,
       });
       const updated = await fetchMyAddresses(user.uid);
       setAddresses(updated);
-      setAddrCity('');
+      setAddrCustomCity('');
       setAddrArea('');
       setAddrLandmark('');
       pushToast('success', lang === 'ar' ? 'تمت إضافة العنوان.' : 'Address added.');
@@ -285,39 +350,40 @@ export function AccountPage({ onNavigate }: { onNavigate: (path: string) => void
                 {t.account.noAddresses}
               </div>
             ) : (
-              addresses.map((addr) => {
-                const z = zones.find((zz) => zz.id === addr.zoneId);
-                return (
-                  <div
-                    key={addr.id}
-                    className="bg-white border border-[#E6E4EE] rounded-xl p-4 flex items-start justify-between gap-4"
-                  >
-                    <div className="space-y-1 text-sm">
-                      <p className="font-bold text-[#15111E]">
-                        {addr.label} · {getZoneName(z, lang, addr.city)}
-                      </p>
-                      <p className="text-xs text-[#5A546B]">
-                        {addr.city} — {addr.areaOrVillage} ({addr.landmark})
-                      </p>
-                      <p dir="ltr" className="text-xs font-mono text-[#5A546B] text-start">
-                        {addr.phone}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={t.cart.remove}
-                      onClick={async () => {
+              addresses.map((addr) => (
+                <div
+                  key={addr.id}
+                  className="bg-white border border-[#E6E4EE] rounded-xl p-4 flex items-start justify-between gap-4"
+                >
+                  <div className="space-y-1 text-sm">
+                    <p className="font-bold text-[#15111E]">
+                      {addr.label} · {addr.city}
+                    </p>
+                    <p className="text-xs text-[#5A546B]">
+                      {addr.areaOrVillage} ({addr.landmark})
+                    </p>
+                    <p dir="ltr" className="text-xs font-mono text-[#5A546B] text-start">
+                      {addr.phone}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={t.cart.remove}
+                    onClick={async () => {
+                      try {
                         await deleteUserAddress(user.uid, addr.id);
                         setAddresses(await fetchMyAddresses(user.uid));
-                        pushToast('info', 'Address removed.');
-                      }}
-                      className="text-[#5A546B] hover:text-red-600 p-1"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                );
-              })
+                        pushToast('info', lang === 'ar' ? 'تم حذف العنوان.' : 'Address removed.');
+                      } catch (err) {
+                        pushToast('error', err instanceof Error ? err.message : 'Unable to remove address.');
+                      }
+                    }}
+                    className="text-[#5A546B] hover:text-red-600 p-1"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))
             )}
           </div>
 
@@ -335,25 +401,41 @@ export function AccountPage({ onNavigate }: { onNavigate: (path: string) => void
               placeholder="Home / Office"
               className="w-full h-10 px-3 rounded-lg border border-[#E6E4EE] text-sm"
             />
+            <CountrySelect
+              valueCode={selectedAddrCountry.code}
+              onChange={(c) => {
+                setAddrCountryCode(c.code);
+                const cCities = getCitiesForCountry(c.code, lang);
+                setAddrCityOption(cCities[0]?.value || CUSTOM_CITY_SENTINEL);
+                setAddrCustomCity('');
+              }}
+              lang={lang}
+              searchPlaceholder={t.checkout.countrySearchPlaceholder}
+              arabGulfLabel={t.checkout.arabGulfGroup}
+              restWorldLabel={t.checkout.restWorldGroup}
+            />
             <select
               required
-              value={addrZoneId}
-              onChange={(e) => setAddrZoneId(e.target.value)}
+              value={addrCityOption}
+              onChange={(e) => setAddrCityOption(e.target.value)}
               className="w-full h-10 px-3 rounded-lg border border-[#E6E4EE] text-sm"
             >
-              {zones.map((z) => (
-                <option key={z.id} value={z.id}>
-                  {getZoneName(z, lang)}
+              {addrCities.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {lang === 'ar' ? c.ar : c.en}
                 </option>
               ))}
+              <option value={CUSTOM_CITY_SENTINEL}>{t.checkout.cityOtherOption}</option>
             </select>
-            <input
-              required
-              value={addrCity}
-              onChange={(e) => setAddrCity(e.target.value)}
-              placeholder={t.checkout.city}
-              className="w-full h-10 px-3 rounded-lg border border-[#E6E4EE] text-sm"
-            />
+            {addrCityOption === CUSTOM_CITY_SENTINEL && (
+              <input
+                required
+                value={addrCustomCity}
+                onChange={(e) => setAddrCustomCity(e.target.value)}
+                placeholder={t.checkout.cityCustomPlaceholder}
+                className="w-full h-10 px-3 rounded-lg border border-[#E6E4EE] text-sm"
+              />
+            )}
             <input
               required
               value={addrArea}
@@ -373,8 +455,8 @@ export function AccountPage({ onNavigate }: { onNavigate: (path: string) => void
               dir="ltr"
               value={addrPhone}
               onChange={(e) => setAddrPhone(e.target.value)}
-              placeholder="0599123456"
-              className="w-full h-10 px-3 rounded-lg border border-[#E6E4EE] text-sm text-start"
+              placeholder={`${selectedAddrCountry.dialCode}501234567`}
+              className="w-full h-10 px-3 rounded-lg border border-[#E6E4EE] text-sm text-start font-mono"
             />
             <button
               type="submit"
@@ -412,8 +494,8 @@ export function AccountPage({ onNavigate }: { onNavigate: (path: string) => void
               dir="ltr"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="0599123456"
-              className="w-full h-10 px-3 rounded-lg border border-[#E6E4EE] text-sm text-start"
+              placeholder="+966501234567"
+              className="w-full h-10 px-3 rounded-lg border border-[#E6E4EE] text-sm text-start font-mono"
             />
           </div>
           <button

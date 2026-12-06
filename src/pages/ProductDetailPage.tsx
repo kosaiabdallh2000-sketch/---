@@ -20,10 +20,14 @@ import {
   getBrandName,
   getCategoryName,
   getProductTitle,
-  getZoneEstimatedDays,
-  getZoneName,
-  pickDefaultZoneForCountry,
 } from '../lib/i18n';
+import {
+  findCountryByCode,
+  formatConvertedPrice,
+  getDefaultCountryForLocale,
+  getLocalizedCountryName,
+  resolveCountryShippingZone,
+} from '../lib/worldCountries';
 import {
   fetchApprovedReviews,
   submitProductReview,
@@ -33,6 +37,7 @@ import {
 import { useStore } from '../store/useStore';
 import type { Coupon, ProductColorOption, ReviewRecord } from '../types/store';
 import { EmptyState, PriceDisplay, StoreImage } from '../components/UiPrimitives';
+import { CountrySelect } from '../components/CountrySelect';
 
 export function ProductDetailPage({
   slug,
@@ -51,6 +56,7 @@ export function ProductDetailPage({
     inventoryByVariant,
     zones,
     settings,
+    exchangeRateMeta,
   } = useCatalog();
   const {
     addToCart,
@@ -92,9 +98,15 @@ export function ProductDetailPage({
     return Array.from(set);
   }, [product?.sizes, productVariants]);
 
+  const defaultCountry = useMemo(
+    () => getDefaultCountryForLocale(geo?.countryCode, lang),
+    [geo?.countryCode, lang]
+  );
+
   const [selectedColor, setSelectedColor] = useState<string>('');
   const [selectedSize, setSelectedSize] = useState<string>('');
-  const [selectedZoneId, setSelectedZoneId] = useState<string>('');
+  const [selectedCountryCode, setSelectedCountryCode] = useState<string>(defaultCountry.code);
+  const [countryTouched, setCountryTouched] = useState(false);
   const [couponInput, setCouponInput] = useState<string>(appliedCouponCode || '');
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
   const [quantity, setQuantity] = useState(1);
@@ -121,11 +133,11 @@ export function ProductDetailPage({
   }, [availableColors, availableSizes, selectedColor, selectedSize]);
 
   useEffect(() => {
-    if (!selectedZoneId && zones.length > 0) {
-      const preferred = pickDefaultZoneForCountry(zones, geo?.countryCode);
-      if (preferred) setSelectedZoneId(preferred.id);
+    if (!countryTouched && geo?.countryCode) {
+      const match = findCountryByCode(geo.countryCode);
+      if (match) setSelectedCountryCode(match.code);
     }
-  }, [zones, selectedZoneId, geo?.countryCode]);
+  }, [countryTouched, geo?.countryCode]);
 
   useEffect(() => {
     if (appliedCouponCode && !appliedCoupon) {
@@ -163,7 +175,17 @@ export function ProductDetailPage({
     }
   }, [product?.id]);
 
-  const selectedZone = zones.find((z) => z.id === selectedZoneId) || zones[0] || null;
+  const selectedCountry = useMemo(
+    () => findCountryByCode(selectedCountryCode) || defaultCountry,
+    [selectedCountryCode, defaultCountry]
+  );
+
+  const shippingResolved = useMemo(
+    () => resolveCountryShippingZone(selectedCountry, zones, lang, 'standard'),
+    [selectedCountry, zones, lang]
+  );
+
+  const selectedZone = shippingResolved.effectiveZone;
   const activeUnitPrice = activeVariant?.priceUsd || product?.minPriceUsd || 0;
 
   const previewTotals = useMemo(
@@ -175,6 +197,28 @@ export function ProductDetailPage({
         usdToIlsRate: settings.usdToIlsRate,
       }),
     [activeUnitPrice, quantity, appliedCoupon, selectedZone, settings.usdToIlsRate]
+  );
+
+  const localTotal = useMemo(
+    () =>
+      formatConvertedPrice(
+        previewTotals.grandTotalUsd,
+        selectedCountry.currencyCode,
+        exchangeRateMeta.rates,
+        settings.usdToIlsRate
+      ),
+    [previewTotals.grandTotalUsd, selectedCountry.currencyCode, exchangeRateMeta.rates, settings.usdToIlsRate]
+  );
+
+  const localShipping = useMemo(
+    () =>
+      formatConvertedPrice(
+        previewTotals.shippingFeeUsd,
+        selectedCountry.currencyCode,
+        exchangeRateMeta.rates,
+        settings.usdToIlsRate
+      ),
+    [previewTotals.shippingFeeUsd, selectedCountry.currencyCode, exchangeRateMeta.rates, settings.usdToIlsRate]
   );
 
   if (!product) {
@@ -340,11 +384,9 @@ export function ProductDetailPage({
                   {t.product.deliveryTitle}
                 </h2>
               </div>
-              {selectedZone && (
-                <span className="text-xs font-mono font-semibold text-[#5B148C]">
-                  {getZoneEstimatedDays(selectedZone, lang)}
-                </span>
-              )}
+              <span className="text-xs font-mono font-semibold text-[#5B148C]">
+                {shippingResolved.estimatedDays}
+              </span>
             </div>
 
             <div className="flex items-start gap-2.5 rounded-lg bg-[#F3F2F7] border border-[#E6E4EE] px-3 py-2.5 text-xs text-[#15111E] leading-relaxed">
@@ -356,41 +398,43 @@ export function ProductDetailPage({
               <label className="block text-xs text-[#5A546B] mb-1.5">
                 {t.product.deliverySelectLabel}
               </label>
-              <select
-                value={selectedZoneId}
-                onChange={(e) => setSelectedZoneId(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-[#E6E4EE] bg-[#FAFAFC] text-sm text-[#15111E]"
-              >
-                {zones.map((z) => (
-                  <option key={z.id} value={z.id}>
-                    {getZoneName(z, lang)} — {formatUsd(z.feeUsd)} ({getZoneEstimatedDays(z, lang)})
-                  </option>
-                ))}
-              </select>
+              <CountrySelect
+                valueCode={selectedCountry.code}
+                onChange={(c) => {
+                  setCountryTouched(true);
+                  setSelectedCountryCode(c.code);
+                }}
+                lang={lang}
+                searchPlaceholder={t.checkout.countrySearchPlaceholder}
+                arabGulfLabel={t.checkout.arabGulfGroup}
+                restWorldLabel={t.checkout.restWorldGroup}
+                renderCountryMeta={(c) => {
+                  const r = resolveCountryShippingZone(c, zones, lang, 'standard');
+                  return `${formatUsd(r.effectiveZone.feeUsd)} · ${r.estimatedDays}`;
+                }}
+              />
             </div>
 
-            {selectedZone && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs bg-[#FAFAFC] border border-[#E6E4EE] rounded-lg p-3">
-                <div className="space-y-0.5">
-                  <span className="text-[#5A546B]">{t.product.deliveryCostLabel}</span>
-                  <p className="font-mono tabular-nums font-bold text-[#15111E]">
-                    {previewTotals.shippingFeeUsd === 0
-                      ? t.product.freeShipping
-                      : `${formatUsd(previewTotals.shippingFeeUsd)} (≈ ${formatIls(
-                          previewTotals.shippingFeeUsd * settings.usdToIlsRate
-                        )})`}
-                  </p>
-                </div>
-                <div className="space-y-0.5">
-                  <span className="text-[#5A546B]">{t.product.deliveryPolicyLabel}</span>
-                  <p className="font-medium text-[#15111E]">
-                    {selectedZone.freeShippingThresholdUsd
-                      ? `${t.product.freeAbove} ${formatUsd(selectedZone.freeShippingThresholdUsd)}`
-                      : t.product.codOrBank}
-                  </p>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs bg-[#FAFAFC] border border-[#E6E4EE] rounded-lg p-3">
+              <div className="space-y-0.5">
+                <span className="text-[#5A546B]">{t.product.deliveryCostLabel}</span>
+                <p className="font-mono tabular-nums font-bold text-[#15111E]">
+                  {previewTotals.shippingFeeUsd === 0
+                    ? t.product.freeShipping
+                    : selectedCountry.currencyCode !== 'USD'
+                      ? `${formatUsd(previewTotals.shippingFeeUsd)} (≈ ${localShipping.formatted})`
+                      : formatUsd(previewTotals.shippingFeeUsd)}
+                </p>
               </div>
-            )}
+              <div className="space-y-0.5">
+                <span className="text-[#5A546B]">{t.product.deliveryPolicyLabel}</span>
+                <p className="font-medium text-[#15111E]">
+                  {selectedZone.freeShippingThresholdUsd
+                    ? `${t.product.freeAbove} ${formatUsd(selectedZone.freeShippingThresholdUsd)}`
+                    : t.product.codOrBank}
+                </p>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -628,7 +672,7 @@ export function ProductDetailPage({
                 </div>
               )}
               <div className="flex justify-between text-[#5A546B]">
-                <span>{t.product.shippingLabel} ({getZoneName(selectedZone || undefined, lang)})</span>
+                <span>{t.product.shippingLabel} ({getLocalizedCountryName(selectedCountry, lang)})</span>
                 <span dir="ltr" className="font-mono tabular-nums">
                   {previewTotals.shippingFeeUsd === 0
                     ? t.product.freeShipping
@@ -639,7 +683,9 @@ export function ProductDetailPage({
                 <span>{t.product.estimatedTotal}</span>
                 <span dir="ltr" className="font-mono tabular-nums">
                   {formatUsd(previewTotals.grandTotalUsd)} (≈{' '}
-                  {formatIls(previewTotals.estimatedTotalIls)})
+                  {selectedCountry.currencyCode !== 'USD'
+                    ? localTotal.formatted
+                    : formatIls(previewTotals.estimatedTotalIls)})
                 </span>
               </div>
             </div>

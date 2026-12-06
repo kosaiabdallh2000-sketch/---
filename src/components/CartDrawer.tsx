@@ -2,20 +2,27 @@ import React from 'react';
 import { Globe, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useCatalog } from '../context/CatalogContext';
 import { useLocale } from '../context/LocaleContext';
-import { formatIls, formatUsd } from '../lib/commerce';
+import { formatUsd } from '../lib/commerce';
+import { formatConvertedPrice, getDefaultCountryForLocale } from '../lib/worldCountries';
 import { getProductTitle } from '../lib/i18n';
 import { useStore } from '../store/useStore';
 import { StoreImage } from './UiPrimitives';
 
 export function CartDrawer({ onNavigate }: { onNavigate: (path: string) => void }) {
-  const { settings, products } = useCatalog();
-  const { lang, t } = useLocale();
+  const { settings, products, exchangeRateMeta } = useCatalog();
+  const { lang, t, geo } = useLocale();
   const { cart, isCartOpen, setCartOpen, updateCartQty, removeFromCart } = useStore();
 
   if (!isCartOpen) return null;
 
   const subtotalUsd = cart.reduce((sum, item) => sum + item.priceUsd * item.quantity, 0);
-  const estIls = subtotalUsd * settings.usdToIlsRate;
+  const visitorCountry = getDefaultCountryForLocale(geo?.countryCode, lang);
+  const visitorEstimate = formatConvertedPrice(
+    subtotalUsd,
+    visitorCountry.currencyCode !== 'USD' ? visitorCountry.currencyCode : 'ILS',
+    exchangeRateMeta.rates,
+    settings.usdToIlsRate
+  );
 
   const goTo = (path: string) => {
     setCartOpen(false);
@@ -136,8 +143,8 @@ export function CartDrawer({ onNavigate }: { onNavigate: (path: string) => void 
               </span>
             </div>
             <div className="flex items-center justify-between text-xs text-[#5A546B]">
-              <span>{t.cart.ilsEstimate}</span>
-              <span className="font-mono tabular-nums">≈ {formatIls(estIls)}</span>
+              <span>{t.cart.ilsEstimate} ({visitorEstimate.currencyCode})</span>
+              <span dir="ltr" className="font-mono tabular-nums">≈ {visitorEstimate.formatted}</span>
             </div>
             <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button

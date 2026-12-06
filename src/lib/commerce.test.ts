@@ -155,4 +155,79 @@ describe('Eileen Store Commerce Core', () => {
 
     expect(searchProductSuggestions({ query: '   ', products })).toEqual([]);
   });
+
+  it('calculates express shipping fees and free-standard express delta accurately', () => {
+    const zone: ShippingZone = {
+      id: 'zone_gulf',
+      nameAr: 'دول الخليج العربي',
+      nameEn: 'Gulf Countries',
+      regionGroup: 'middle_east',
+      feeUsd: 15,
+      expressFeeUsd: 25,
+      freeShippingThresholdUsd: 150,
+      estimatedDaysTextAr: '3–6 أيام عمل',
+      isActive: true,
+    };
+
+    const belowThreshold = calculateOrderTotals({
+      items: [{ unitPriceUsd: 80, quantity: 1 }],
+      coupon: null,
+      zone,
+      usdToIlsRate: 3.7,
+      shippingOption: 'express',
+    });
+    expect(belowThreshold.shippingFeeUsd).toBe(25);
+    expect(belowThreshold.grandTotalUsd).toBe(105);
+
+    const aboveThreshold = calculateOrderTotals({
+      items: [{ unitPriceUsd: 160, quantity: 1 }],
+      coupon: null,
+      zone,
+      usdToIlsRate: 3.7,
+      shippingOption: 'express',
+    });
+    expect(aboveThreshold.shippingFeeUsd).toBe(10); // 25 express - 15 free standard
+    expect(aboveThreshold.grandTotalUsd).toBe(170);
+  });
+
+  it('exposes the exact 3 store crypto wallet addresses', async () => {
+    const { CRYPTO_WALLETS } = await import('./cryptoWallets');
+    expect(CRYPTO_WALLETS.map((w) => w.address)).toEqual([
+      '16dyqzgfJC9G1tiWPoQ47YUHUmcBTMRjk1',
+      'TJdTGXBUgtmNMhW3kY6gMQAfYJe6mwYL5h',
+      '0xa4e0763bb84e9ce60ef8db192cff287fdd4584c4',
+    ]);
+  });
+
+  it('covers worldwide countries, cascading cities, regional shipping resolution, and live FX conversion', async () => {
+    const { WORLD_COUNTRIES, findCountryByCode, resolveCountryShippingZone, formatConvertedPrice } =
+      await import('./worldCountries');
+    const { getCitiesForCountry } = await import('./worldCities');
+    const { DEMO_ZONES } = await import('../data/demoCatalog');
+
+    expect(WORLD_COUNTRIES.length).toBeGreaterThan(180);
+
+    const sa = findCountryByCode('SA')!;
+    const us = findCountryByCode('US')!;
+    const jp = findCountryByCode('JP')!;
+    expect(sa.dialCode).toBe('+966');
+    expect(us.currencyCode).toBe('USD');
+
+    expect(getCitiesForCountry('SA', 'ar').length).toBeGreaterThan(5);
+    expect(getCitiesForCountry('US', 'en').length).toBeGreaterThan(5);
+    expect(getCitiesForCountry('JP', 'en').length).toBeGreaterThan(1);
+    expect(getCitiesForCountry('WS', 'en').length).toBeGreaterThan(0); // fallback metro city
+
+    const saResolved = resolveCountryShippingZone(sa, DEMO_ZONES, 'ar', 'express');
+    expect(saResolved.firestoreZoneId).toBe('zone_gulf');
+    expect(saResolved.effectiveZone.expressFeeUsd).toBe(25);
+
+    const fxSar = formatConvertedPrice(100, 'SAR', { SAR: 3.75 }, 3.7);
+    expect(fxSar.convertedAmount).toBe(375);
+    expect(fxSar.formatted).toContain('375.00');
+
+    const jpResolved = resolveCountryShippingZone(jp, DEMO_ZONES, 'en', 'standard');
+    expect(jpResolved.firestoreZoneId).toBe('zone_worldwide');
+  });
 });
+

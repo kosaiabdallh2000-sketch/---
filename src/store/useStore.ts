@@ -42,29 +42,31 @@ export const useStore = create<StoreState>()(
       setCartOpen: (isCartOpen) => set({ isCartOpen }),
       setAppliedCouponCode: (appliedCouponCode) => set({ appliedCouponCode }),
       addToCart: (item) => {
+        const cleanQty = Math.min(50, Math.max(1, Math.round(item.quantity || 1)));
         const current = get().cart;
         const existing = current.find((c) => c.variantId === item.variantId);
         if (existing) {
           set({
             cart: current.map((c) =>
               c.variantId === item.variantId
-                ? { ...c, quantity: Math.min(50, c.quantity + item.quantity) }
+                ? { ...c, quantity: Math.min(50, c.quantity + cleanQty) }
                 : c
             ),
           });
         } else {
-          set({ cart: [...current, item] });
+          set({ cart: [...current, { ...item, quantity: cleanQty }] });
         }
       },
       updateCartQty: (variantId, quantity) => {
-        if (quantity <= 0) {
+        const cleanQty = Math.round(quantity);
+        if (cleanQty <= 0) {
           set({ cart: get().cart.filter((c) => c.variantId !== variantId) });
           return;
         }
         set({
           cart: get().cart.map((c) =>
             c.variantId === variantId
-              ? { ...c, quantity: Math.min(50, quantity) }
+              ? { ...c, quantity: Math.min(50, cleanQty) }
               : c
           ),
         });

@@ -49,6 +49,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [firebaseConnected, setFirebaseConnected] = useState(true);
   const hydrationRunIdRef = useRef(0);
+  const seededAdminUidsRef = useRef<Set<string>>(new Set());
   const { cart, setCartItems, wishlistIds, setWishlistIds, setOnline, pushToast } = useStore();
 
   useEffect(() => {
@@ -94,9 +95,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Check staff / bootstrap admin access
         const emp = await fetchEmployeeSession(currentUser);
         if (isStale()) return;
-        if (emp?.roleId === 'super_admin') {
-          await seedInitialStoreCatalog(emp).catch(() => {});
-          await syncDemoCatalogProducts(emp).catch(() => {});
+        if (emp?.roleId === 'super_admin' && !seededAdminUidsRef.current.has(emp.uid)) {
+          seededAdminUidsRef.current.add(emp.uid);
+          await seedInitialStoreCatalog(emp).catch((err) => console.warn('Seed skipped:', err));
+          await syncDemoCatalogProducts(emp).catch((err) => console.warn('Demo sync skipped:', err));
         }
         if (isStale()) return;
         setEmployee(emp);
@@ -161,10 +163,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const prof = await ensureUserProfile(res.user, 'google');
       setProfile(prof);
       const emp = await fetchEmployeeSession(res.user);
-      if (emp?.roleId === 'super_admin') {
-        await seedInitialStoreCatalog(emp).catch(() => {});
-        await syncDemoCatalogProducts(emp).catch(() => {});
-      }
       setEmployee(emp);
       pushToast('success', `أهلاً بك، ${res.user.displayName || prof.fullName || 'عميلنا العزيز'}`);
       return { isAdmin: Boolean(emp) };
@@ -199,10 +197,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const prof = await ensureUserProfile(res.user, 'password');
       setProfile(prof);
       const emp = await fetchEmployeeSession(res.user);
-      if (emp?.roleId === 'super_admin') {
-        await seedInitialStoreCatalog(emp).catch(() => {});
-        await syncDemoCatalogProducts(emp).catch(() => {});
-      }
       setEmployee(emp);
       pushToast('success', 'تم تسجيل الدخول بنجاح.');
       return { isAdmin: Boolean(emp) };

@@ -1,5 +1,5 @@
 import type { SupportedLang } from './geoLocale';
-import type { ShippingZone } from '../types/store';
+import type { ShippingOptionSpeed, ShippingZone } from '../types/store';
 
 export type CountryShippingRegion =
   | 'local'
@@ -19,7 +19,6 @@ export interface WorldCountry {
   currencySymbol: string;
   region: CountryShippingRegion;
   group: 'arab_gulf' | 'world';
-  codAllowed?: boolean;
 }
 
 export const DEFAULT_USD_FX_RATES: Record<string, number> = {
@@ -68,66 +67,90 @@ export const DEFAULT_USD_FX_RATES: Record<string, number> = {
 export interface ShippingTierProfile {
   zoneIds: string[];
   feeUsd: number;
+  expressFeeUsd: number;
   freeShippingThresholdUsd: number;
   estimatedDaysAr: string;
   estimatedDaysEn: string;
+  expressDaysAr: string;
+  expressDaysEn: string;
 }
 
 export const SHIPPING_TIER_BY_REGION: Record<CountryShippingRegion, ShippingTierProfile> = {
   local: {
-    zoneIds: ['zone_palestine_local', 'zone_wb_cities'],
+    zoneIds: ['zone_palestine_local'],
     feeUsd: 5,
+    expressFeeUsd: 12,
     freeShippingThresholdUsd: 90,
     estimatedDaysAr: '1–3 أيام عمل',
     estimatedDaysEn: '1–3 business days',
+    expressDaysAr: '24–48 ساعة عمل',
+    expressDaysEn: '1–2 business days',
   },
   levant: {
     zoneIds: ['zone_jordan_levant'],
     feeUsd: 12,
+    expressFeeUsd: 22,
     freeShippingThresholdUsd: 140,
     estimatedDaysAr: '3–5 أيام عمل',
     estimatedDaysEn: '3–5 business days',
+    expressDaysAr: '2–3 أيام عمل',
+    expressDaysEn: '2–3 business days',
   },
   gulf: {
     zoneIds: ['zone_gulf'],
     feeUsd: 15,
+    expressFeeUsd: 25,
     freeShippingThresholdUsd: 150,
     estimatedDaysAr: '3–6 أيام عمل',
     estimatedDaysEn: '3–6 business days',
+    expressDaysAr: '2–4 أيام عمل',
+    expressDaysEn: '2–4 business days',
   },
   arab_other: {
     zoneIds: ['zone_jordan_levant', 'zone_gulf', 'zone_worldwide'],
     feeUsd: 17,
+    expressFeeUsd: 28,
     freeShippingThresholdUsd: 170,
     estimatedDaysAr: '4–7 أيام عمل',
     estimatedDaysEn: '4–7 business days',
+    expressDaysAr: '2–4 أيام عمل',
+    expressDaysEn: '2–4 business days',
   },
   europe: {
     zoneIds: ['zone_europe'],
     feeUsd: 18,
+    expressFeeUsd: 30,
     freeShippingThresholdUsd: 180,
     estimatedDaysAr: '5–8 أيام عمل',
     estimatedDaysEn: '5–8 business days',
+    expressDaysAr: '3–4 أيام عمل',
+    expressDaysEn: '3–4 business days',
   },
   americas: {
     zoneIds: ['zone_north_america'],
     feeUsd: 22,
+    expressFeeUsd: 35,
     freeShippingThresholdUsd: 200,
     estimatedDaysAr: '6–10 أيام عمل',
     estimatedDaysEn: '6–10 business days',
+    expressDaysAr: '3–5 أيام عمل',
+    expressDaysEn: '3–5 business days',
   },
   worldwide: {
     zoneIds: ['zone_worldwide'],
     feeUsd: 24,
+    expressFeeUsd: 38,
     freeShippingThresholdUsd: 220,
     estimatedDaysAr: '7–12 يوم عمل',
     estimatedDaysEn: '7–12 business days',
+    expressDaysAr: '4–6 أيام عمل',
+    expressDaysEn: '4–6 business days',
   },
 };
 
 export const WORLD_COUNTRIES: WorldCountry[] = [
   // === Arab & Gulf Countries (Listed first for regional prominence) ===
-  { code: 'PS', nameAr: 'فلسطين', nameEn: 'Palestine', dialCode: '+970', currencyCode: 'ILS', currencySymbol: '₪', region: 'local', group: 'arab_gulf', codAllowed: true },
+  { code: 'PS', nameAr: 'فلسطين', nameEn: 'Palestine', dialCode: '+970', currencyCode: 'ILS', currencySymbol: '₪', region: 'local', group: 'arab_gulf' },
   { code: 'SA', nameAr: 'المملكة العربية السعودية', nameEn: 'Saudi Arabia', dialCode: '+966', currencyCode: 'SAR', currencySymbol: 'ر.س', region: 'gulf', group: 'arab_gulf' },
   { code: 'AE', nameAr: 'الإمارات العربية المتحدة', nameEn: 'United Arab Emirates', dialCode: '+971', currencyCode: 'AED', currencySymbol: 'د.إ', region: 'gulf', group: 'arab_gulf' },
   { code: 'KW', nameAr: 'الكويت', nameEn: 'Kuwait', dialCode: '+965', currencyCode: 'KWD', currencySymbol: 'د.ك', region: 'gulf', group: 'arab_gulf' },
@@ -360,65 +383,84 @@ export function getLocalizedCountryName(country: WorldCountry, lang: SupportedLa
   return country.nameEn;
 }
 
-export function isCodAllowedForCountry(countryCode?: string | null): boolean {
-  const c = findCountryByCode(countryCode);
-  return Boolean(c?.codAllowed);
+function translateDaysEn(daysEn: string, lang: SupportedLang): string {
+  if (lang === 'en') return daysEn;
+  const word =
+    lang === 'fr'
+      ? 'jours ouvrés'
+      : lang === 'tr'
+        ? 'iş günü'
+        : lang === 'es'
+          ? 'días hábiles'
+          : 'Werktage';
+  return daysEn.replace('business days', word);
 }
 
 export function resolveCountryShippingZone(
   country: WorldCountry,
   availableZones: ShippingZone[],
-  lang: SupportedLang
+  lang: SupportedLang,
+  shippingOption: ShippingOptionSpeed = 'standard'
 ): {
   effectiveZone: ShippingZone;
   firestoreZoneId: string;
   estimatedDays: string;
+  standardDays: string;
+  expressDays: string;
 } {
   const tier = SHIPPING_TIER_BY_REGION[country.region];
-  const matched =
-    availableZones.find((z) => tier.zoneIds.includes(z.id)) ||
-    availableZones.find((z) => z.id === 'zone_worldwide') ||
+  const countryOverride = availableZones.find(
+    (z) =>
+      z.isActive &&
+      (z.countryCode?.toUpperCase() === country.code || z.id === `zone_country_${country.code}`)
+  );
+  const regionalMatch =
+    availableZones.find((z) => z.isActive && tier.zoneIds.includes(z.id)) ||
+    availableZones.find((z) => z.isActive && z.id === 'zone_worldwide') ||
     null;
 
+  const matched = countryOverride || regionalMatch;
+
   const feeUsd = matched ? matched.feeUsd : tier.feeUsd;
+  const expressFeeUsd =
+    matched?.expressFeeUsd != null && matched.expressFeeUsd >= 0
+      ? matched.expressFeeUsd
+      : tier.expressFeeUsd;
   const freeShippingThresholdUsd =
     matched?.freeShippingThresholdUsd ?? tier.freeShippingThresholdUsd;
-  const estimatedDaysAr = matched?.estimatedDaysTextAr || tier.estimatedDaysAr;
-  const estimatedDaysEn = matched?.estimatedDaysTextEn || tier.estimatedDaysEn;
+
+  const standardDaysAr = matched?.estimatedDaysTextAr || tier.estimatedDaysAr;
+  const standardDaysEn = matched?.estimatedDaysTextEn || tier.estimatedDaysEn;
+  const expressDaysAr = matched?.expressDaysTextAr || tier.expressDaysAr;
+  const expressDaysEn = matched?.expressDaysTextEn || tier.expressDaysEn;
+
+  const standardDays = lang === 'ar' ? standardDaysAr : translateDaysEn(standardDaysEn, lang);
+  const expressDays = lang === 'ar' ? expressDaysAr : translateDaysEn(expressDaysEn, lang);
 
   const countryLabel = getLocalizedCountryName(country, lang);
-  const estimatedDays =
-    lang === 'ar'
-      ? estimatedDaysAr
-      : lang === 'en'
-        ? estimatedDaysEn
-        : estimatedDaysEn.replace(
-            'business days',
-            lang === 'fr'
-              ? 'jours ouvrés'
-              : lang === 'tr'
-                ? 'iş günü'
-                : lang === 'es'
-                  ? 'días hábiles'
-                  : 'Werktage'
-          );
 
   const effectiveZone: ShippingZone = {
     id: matched?.id || tier.zoneIds[0],
     nameAr: country.nameAr,
     nameEn: countryLabel,
     regionGroup: matched?.regionGroup || 'international',
+    countryCode: country.code,
     feeUsd,
+    expressFeeUsd,
     freeShippingThresholdUsd,
-    estimatedDaysTextAr: estimatedDaysAr,
-    estimatedDaysTextEn: estimatedDaysEn,
+    estimatedDaysTextAr: standardDaysAr,
+    estimatedDaysTextEn: standardDaysEn,
+    expressDaysTextAr: expressDaysAr,
+    expressDaysTextEn: expressDaysEn,
     isActive: true,
   };
 
   return {
     effectiveZone,
     firestoreZoneId: matched?.id || availableZones[0]?.id || tier.zoneIds[0],
-    estimatedDays,
+    estimatedDays: shippingOption === 'express' ? expressDays : standardDays,
+    standardDays,
+    expressDays,
   };
 }
 

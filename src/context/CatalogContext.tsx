@@ -74,18 +74,22 @@ const DEFAULT_SETTINGS: StoreSettings = {
   contactEmail: 'alinsh@alinsh.net',
   baseCurrency: 'USD',
   usdToIlsRate: 3.7,
-  codEnabled: true,
+  codEnabled: false,
   bankTransferEnabled: true,
   bankDetailsAr: 'يرجى التواصل عبر الهاتف أو البريد لإتمام التحويل وتزويدنا برقم المرجع.',
   maxGuestCodUsd: 400,
 };
 
 const FX_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
-const LEGACY_WEST_BANK_RE = /الضفة|West Bank|بيت لحم|رام الله|الخليل|جنين|طولكرم|نابلس|أريحا/i;
+const LEGACY_LOCAL_ZONE_RE = /الضفة|القدس|Jerusalem|West Bank|بيت لحم|رام الله|الخليل|جنين|طولكرم|نابلس|أريحا/i;
+const LEGACY_LOCAL_ZONE_ID_RE = /^zone_(wb_|jerusalem|jenin)/i;
 
 function sanitizeStorefrontZones(fetchedZones: ShippingZone[]): ShippingZone[] {
   const intlZones = fetchedZones.filter(
-    (z) => !LEGACY_WEST_BANK_RE.test(z.nameAr) && !LEGACY_WEST_BANK_RE.test(z.nameEn)
+    (z) =>
+      !LEGACY_LOCAL_ZONE_ID_RE.test(z.id) &&
+      !LEGACY_LOCAL_ZONE_RE.test(z.nameAr) &&
+      !LEGACY_LOCAL_ZONE_RE.test(z.nameEn)
   );
   return intlZones.length > 0 ? intlZones : DEMO_ZONES;
 }

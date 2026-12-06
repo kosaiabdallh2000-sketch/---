@@ -789,7 +789,7 @@ app.post('/api/orders/notify', rateLimit(20, 60_000), async (req, res) => {
             <h2 style="color:#5B148C">شكراً لطلبك من متجر إيلين | Eileen</h2>
             <p>مرحباً ${safeName}، تم استلام طلبك رقم <strong>${safeOrderNumber}</strong> بنجاح.</p>
             <p>منطقة التوصيل: <strong>${safeZone}</strong></p>
-            <p>الإجمالي: <strong>$${data.grandTotalUsd.toFixed(2)}</strong> (≈ ${data.estimatedTotalIls.toFixed(0)} ₪ عند الاستلام)</p>
+            <p>الإجمالي: <strong>$${data.grandTotalUsd.toFixed(2)}</strong> (≈ ${data.estimatedTotalIls.toFixed(0)} ₪ — بانتظار التحقق من التحويل)</p>
             <p>للاستفسار: alinsh@alinsh.net | +30 694 695 3109</p>
           </div>`,
         }),

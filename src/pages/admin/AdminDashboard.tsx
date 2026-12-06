@@ -4,13 +4,18 @@ import {
   Archive,
   BarChart3,
   Boxes,
+  CheckCircle2,
+  Copy,
   Download,
+  Eye,
   FolderTree,
+  Globe,
   ImagePlus,
   LayoutDashboard,
   LogOut,
   Menu,
   PackagePlus,
+  Plus,
   RefreshCw,
   Settings,
   ShieldAlert,
@@ -32,6 +37,7 @@ import {
   hasPermission,
   roundMoney,
 } from '../../lib/commerce';
+import { WORLD_COUNTRIES } from '../../lib/worldCountries';
 import {
   adminAdjustInventory,
   adminCreateProduct,
@@ -54,6 +60,7 @@ import {
   adminSaveCategory,
   adminSaveCoupon,
   adminSaveSettings,
+  adminSyncInternationalZones,
   adminToggleCoupon,
   adminToggleCustomerStatus,
   adminUpdateEmployee,
@@ -62,6 +69,8 @@ import {
   adminUpdateProductQuick,
   adminUpdateZone,
   adminUploadProductImage,
+  adminUpsertShippingZone,
+  adminVerifyOrderPayment,
   seedInitialStoreCatalog,
   syncDemoCatalogProducts,
   type ProductCostRecord,
@@ -176,6 +185,19 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
   } | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [updatingImageForId, setUpdatingImageForId] = useState<string | null>(null);
+  const [verifyingOrderId, setVerifyingOrderId] = useState<string | null>(null);
+  const [previewProofOrder, setPreviewProofOrder] = useState<OrderRecord | null>(null);
+  const [syncingZones, setSyncingZones] = useState(false);
+  const [customZoneForm, setCustomZoneForm] = useState({
+    countryCode: 'SA',
+    feeUsd: 14,
+    expressFeeUsd: 24,
+    freeShippingThresholdUsd: 150,
+    estimatedDaysTextAr: '3–5 أيام عمل',
+    estimatedDaysTextEn: '3–5 business days',
+    expressDaysTextAr: '2–3 أيام عمل',
+    expressDaysTextEn: '2–3 business days',
+  });
 
   useEffect(() => {
     setSettingsDraft(settings);
@@ -693,10 +715,59 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
                             </div>
 
                             <p className="text-xs text-[#64748B]">
-                              العنوان: {ord.shippingAddressSnapshot.zoneNameAr} — {ord.shippingAddressSnapshot.city}،{' '}
+                              الوجهة: {ord.shippingAddressSnapshot.countryNameAr || ord.shippingAddressSnapshot.zoneNameAr} — {ord.shippingAddressSnapshot.city}،{' '}
                               {ord.shippingAddressSnapshot.areaOrVillage} ({ord.shippingAddressSnapshot.landmark})
+                              {ord.shippingOption && ` · ${ord.shippingOption === 'express' ? 'شحن سريع' : 'شحن قياسي'}`}
                               {ord.paymentReference && ` · مرجع التحويل: ${ord.paymentReference}`}
                             </p>
+
+                            {ord.paymentMethod === 'crypto' && (
+                              <div className="rounded-lg border border-[#5B148C]/20 bg-[#F8F6FC] p-3 space-y-2 text-xs">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-bold text-[#5B148C]">
+                                    دفع كريبتو ({ord.cryptoNetwork || 'CRYPTO'})
+                                  </span>
+                                  {ord.cryptoWalletAddress && (
+                                    <span dir="ltr" className="font-mono text-[11px] text-[#475569]">
+                                      Wallet: {ord.cryptoWalletAddress}
+                                    </span>
+                                  )}
+                                </div>
+                                {ord.transactionHash && (
+                                  <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-[#E2E8F0] rounded px-2.5 py-1.5">
+                                    <span dir="ltr" className="font-mono text-[11px] break-all">
+                                      TxHash: {ord.transactionHash}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        await navigator.clipboard.writeText(ord.transactionHash || '').catch(() => {});
+                                        pushToast('info', 'تم نسخ رقم المعاملة.');
+                                      }}
+                                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5B148C] hover:underline shrink-0"
+                                    >
+                                      <Copy className="w-3 h-3" />
+                                      <span>نسخ</span>
+                                    </button>
+                                  </div>
+                                )}
+                                {ord.paymentProofDataUrl && (
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[#475569]">
+                                      إثبات التحويل: {ord.paymentProofName || 'مرفق'}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setPreviewProofOrder(ord)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white border border-[#E2E8F0] text-[#5B148C] font-semibold hover:bg-[#F1F5F9]"
+                                    >
+                                      <Eye className="w-3.5 h-3.5" />
+                                      <span>عرض الإثبات</span>
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            )}
 
                             <div className="text-xs text-[#475569] bg-[#F8FAFC] p-2.5 rounded-lg space-y-1">
                               {ord.items.map((it, idx) => (
@@ -712,13 +783,67 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
                             </div>
 
                             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                              <span className="text-xs font-semibold text-[#5B148C]">
-                                الحالة: {ORDER_STATUS_LABELS_AR[ord.orderStatus]} · الدفع:{' '}
-                                {ord.paymentMethod === 'cod' ? 'عند الاستلام' : 'تحويل بنكي'} ({ord.paymentStatus})
-                              </span>
+                              <div className="flex flex-wrap items-center gap-2 text-xs">
+                                <span className="font-semibold text-[#5B148C]">
+                                  الحالة: {ORDER_STATUS_LABELS_AR[ord.orderStatus]}
+                                </span>
+                                <span className="text-[#64748B]">·</span>
+                                <span className="font-semibold text-[#0F172A]">
+                                  الدفع:{' '}
+                                  {ord.paymentMethod === 'crypto'
+                                    ? 'عملات رقمية'
+                                    : ord.paymentMethod === 'bank_transfer'
+                                      ? 'تحويل بنكي'
+                                      : 'أرشيفي (دفع عند الاستلام)'}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded font-semibold ${
+                                    ord.paymentStatus === 'paid'
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : ord.paymentStatus === 'refunded'
+                                        ? 'bg-red-100 text-red-800'
+                                        : 'bg-amber-100 text-amber-900'
+                                  }`}
+                                >
+                                  {ord.paymentStatus === 'paid'
+                                    ? 'تم تأكيد التحويل'
+                                    : ord.paymentStatus === 'refunded'
+                                      ? 'مسترد'
+                                      : 'بانتظار التحقق من التحويل'}
+                                </span>
+                              </div>
 
                               {hasPermission(employee.roleId, 'orders.manage') && (
                                 <div className="flex flex-wrap gap-1.5">
+                                  {ord.paymentStatus !== 'paid' &&
+                                    ord.orderStatus !== 'cancelled' &&
+                                    ord.orderStatus !== 'returned' && (
+                                      <button
+                                        type="button"
+                                        disabled={verifyingOrderId === ord.id}
+                                        onClick={async () => {
+                                          setVerifyingOrderId(ord.id);
+                                          try {
+                                            await adminVerifyOrderPayment({
+                                              actor: employee,
+                                              order: ord,
+                                              paymentStatus: 'paid',
+                                              alsoConfirmOrder: true,
+                                            });
+                                            await loadAll();
+                                            pushToast('success', `تم تأكيد وصول التحويل المالي للطلب ${ord.orderNumber}.`);
+                                          } catch (err) {
+                                            pushToast('error', err instanceof Error ? err.message : 'فشل التحقق.');
+                                          } finally {
+                                            setVerifyingOrderId(null);
+                                          }
+                                        }}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+                                      >
+                                        <CheckCircle2 className="w-3.5 h-3.5" />
+                                        <span>تأكيد وصول التحويل</span>
+                                      </button>
+                                    )}
                                   {nextStatuses.map((ns) => (
                                     <button
                                       key={ns}
@@ -763,10 +888,16 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
                       <form
                         onSubmit={async (e) => {
                           e.preventDefault();
+                          const targetCategoryId = newProd.categoryId || categories[0]?.id || '';
+                          if (!targetCategoryId) {
+                            pushToast('error', 'يرجى إضافة تصنيف واحد على الأقل قبل إنشاء منتج.');
+                            return;
+                          }
                           try {
                             await adminCreateProduct({
                               actor: employee,
                               ...newProd,
+                              categoryId: targetCategoryId,
                               brandId: newProd.brandId || null,
                             });
                             setNewProd((prev) => ({
@@ -1122,18 +1253,22 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
                                       <button
                                         type="button"
                                         onClick={async () => {
-                                          const nextStatus = p.status === 'active' ? 'archived' : 'active';
-                                          await adminUpdateProductQuick({
-                                            actor: employee,
-                                            product: p,
-                                            variant: v,
-                                            priceUsd: p.minPriceUsd,
-                                            unitCostUsd: cost,
-                                            status: nextStatus,
-                                            featured: p.featured,
-                                          });
-                                          await Promise.all([loadAll(), refreshCatalog()]);
-                                          pushToast('info', 'تم تحديث حالة المنتج.');
+                                          try {
+                                            const nextStatus = p.status === 'active' ? 'archived' : 'active';
+                                            await adminUpdateProductQuick({
+                                              actor: employee,
+                                              product: p,
+                                              variant: v,
+                                              priceUsd: p.minPriceUsd,
+                                              unitCostUsd: cost,
+                                              status: nextStatus,
+                                              featured: p.featured,
+                                            });
+                                            await Promise.all([loadAll(), refreshCatalog()]);
+                                            pushToast('info', 'تم تحديث حالة المنتج.');
+                                          } catch (err) {
+                                            pushToast('error', err instanceof Error ? err.message : 'تعذر تحديث حالة المنتج.');
+                                          }
                                         }}
                                         className="inline-flex items-center gap-1 text-[#5B148C] font-semibold hover:underline"
                                       >
@@ -1185,14 +1320,18 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
                                     <button
                                       type="button"
                                       onClick={async () => {
-                                        await adminAdjustInventory({
-                                          actor: employee,
-                                          inv,
-                                          newQty: inv.qtyOnHand + 5,
-                                          note: 'توريد مخزون سريع (+5)',
-                                        });
-                                        await Promise.all([loadAll(), refreshCatalog()]);
-                                        pushToast('success', `تمت زيادة مخزون ${inv.sku}`);
+                                        try {
+                                          await adminAdjustInventory({
+                                            actor: employee,
+                                            inv,
+                                            newQty: inv.qtyOnHand + 5,
+                                            note: 'توريد مخزون سريع (+5)',
+                                          });
+                                          await Promise.all([loadAll(), refreshCatalog()]);
+                                          pushToast('success', `تمت زيادة مخزون ${inv.sku}`);
+                                        } catch (err) {
+                                          pushToast('error', err instanceof Error ? err.message : 'تعذر تعديل المخزون.');
+                                        }
                                       }}
                                       className="px-2.5 py-1 rounded border border-[#E2E8F0] hover:bg-[#F1F5F9] font-semibold"
                                     >
@@ -1201,13 +1340,18 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
                                     <button
                                       type="button"
                                       onClick={async () => {
-                                        await adminAdjustInventory({
-                                          actor: employee,
-                                          inv,
-                                          newQty: Math.max(0, inv.qtyOnHand - 1),
-                                          note: 'تسوية جرد (-1)',
-                                        });
-                                        await Promise.all([loadAll(), refreshCatalog()]);
+                                        try {
+                                          await adminAdjustInventory({
+                                            actor: employee,
+                                            inv,
+                                            newQty: Math.max(0, inv.qtyOnHand - 1),
+                                            note: 'تسوية جرد (-1)',
+                                          });
+                                          await Promise.all([loadAll(), refreshCatalog()]);
+                                          pushToast('info', `تمت تسوية مخزون ${inv.sku}`);
+                                        } catch (err) {
+                                          pushToast('error', err instanceof Error ? err.message : 'تعذر تعديل المخزون.');
+                                        }
                                       }}
                                       className="px-2.5 py-1 rounded border border-[#E2E8F0] hover:bg-[#F1F5F9] font-semibold"
                                     >
@@ -1396,42 +1540,227 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
               {/* SHIPPING & SETTINGS TAB */}
               {tab === 'shipping' && (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  <div className="lg:col-span-6 bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-4">
-                    <h2 className="font-display text-base font-bold">مناطق ووجهات الشحن العالمية</h2>
-                    <div className="divide-y divide-[#E2E8F0] text-xs">
-                      {zones.map((z) => (
-                        <div key={z.id} className="py-3 flex items-center justify-between gap-3">
-                          <div>
-                            <p className="font-bold text-sm">{z.nameAr}</p>
-                            <p className="text-[#64748B]">
-                              الرسوم: {formatUsd(z.feeUsd)} · شحن مجاني فوق {formatUsd(z.freeShippingThresholdUsd || 0)}
-                            </p>
+                  <div className="lg:col-span-7 space-y-6">
+                    <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Globe className="w-4 h-4 text-[#5B148C]" />
+                          <h2 className="font-display text-base font-bold">مناطق ووجهات الشحن العالمية ({zones.length})</h2>
+                        </div>
+                        {hasPermission(employee.roleId, 'shipping.manage') && (
+                          <button
+                            type="button"
+                            disabled={syncingZones}
+                            onClick={async () => {
+                              setSyncingZones(true);
+                              try {
+                                await adminSyncInternationalZones(employee);
+                                await Promise.all([loadAll(), refreshCatalog()]);
+                                pushToast('success', 'تمت مزامنة مناطق الشحن العالمية وتعطيل المناطق المحلية القديمة.');
+                              } catch (err) {
+                                pushToast('error', err instanceof Error ? err.message : 'تعذرت المزامنة.');
+                              } finally {
+                                setSyncingZones(false);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-xs font-semibold text-[#5B148C] disabled:opacity-50"
+                          >
+                            <RefreshCw className={`w-3.5 h-3.5 ${syncingZones ? 'animate-spin' : ''}`} />
+                            <span>مزامنة الشحن العالمي وتعطيل القديمة</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="divide-y divide-[#E2E8F0] text-xs">
+                        {zones.map((z) => (
+                          <div key={z.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                            <div className="space-y-0.5">
+                              <div className="flex items-center gap-2">
+                                <p className="font-bold text-sm">{z.nameAr}</p>
+                                {z.countryCode && (
+                                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">
+                                    {z.countryCode}
+                                  </span>
+                                )}
+                                <span
+                                  className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
+                                    z.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+                                  }`}
+                                >
+                                  {z.isActive ? 'نشط' : 'معطل'}
+                                </span>
+                              </div>
+                              <p className="text-[#64748B]">
+                                قياسي: {formatUsd(z.feeUsd)} ({z.estimatedDaysTextAr}) · سريع:{' '}
+                                {formatUsd(z.expressFeeUsd ?? z.feeUsd + 10)} ({z.expressDaysTextAr || z.estimatedDaysTextAr})
+                                {z.freeShippingThresholdUsd ? ` · مجاني فوق ${formatUsd(z.freeShippingThresholdUsd)}` : ''}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await adminUpdateZone(employee, z, z.feeUsd + 1, z.freeShippingThresholdUsd ?? null, z.isActive);
+                                    await Promise.all([loadAll(), refreshCatalog()]);
+                                    pushToast('success', 'تم تحديث رسوم الشحن.');
+                                  } catch (err) {
+                                    pushToast('error', err instanceof Error ? err.message : 'تعذر تحديث منطقة الشحن.');
+                                  }
+                                }}
+                                className="px-2 py-1 border border-[#E2E8F0] rounded hover:bg-[#F8FAFC]"
+                              >
+                                قياسي +$1
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await adminUpdateZone(employee, z, Math.max(0, z.feeUsd - 1), z.freeShippingThresholdUsd ?? null, z.isActive);
+                                    await Promise.all([loadAll(), refreshCatalog()]);
+                                    pushToast('success', 'تم تحديث رسوم الشحن.');
+                                  } catch (err) {
+                                    pushToast('error', err instanceof Error ? err.message : 'تعذر تحديث منطقة الشحن.');
+                                  }
+                                }}
+                                className="px-2 py-1 border border-[#E2E8F0] rounded hover:bg-[#F8FAFC]"
+                              >
+                                قياسي -$1
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await adminUpdateZone(employee, z, z.feeUsd, z.freeShippingThresholdUsd ?? null, !z.isActive);
+                                    await Promise.all([loadAll(), refreshCatalog()]);
+                                    pushToast('info', 'تم تغيير حالة منطقة الشحن.');
+                                  } catch (err) {
+                                    pushToast('error', err instanceof Error ? err.message : 'تعذر تحديث حالة المنطقة.');
+                                  }
+                                }}
+                                className="px-2 py-1 border border-[#E2E8F0] rounded font-semibold text-[#5B148C] hover:bg-[#F8FAFC]"
+                              >
+                                {z.isActive ? 'تعطيل' : 'تفعيل'}
+                              </button>
+                            </div>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await adminUpdateZone(employee, z, z.feeUsd + 1, z.freeShippingThresholdUsd ?? null, z.isActive);
-                                await Promise.all([loadAll(), refreshCatalog()]);
-                              }}
-                              className="px-2 py-1 border border-[#E2E8F0] rounded"
+                        ))}
+                      </div>
+                    </div>
+
+                    {hasPermission(employee.roleId, 'shipping.manage') && (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          const c = WORLD_COUNTRIES.find((wc) => wc.code === customZoneForm.countryCode);
+                          if (!c) return;
+                          if (customZoneForm.estimatedDaysTextAr.trim().length < 2) {
+                            pushToast('error', 'يرجى إدخال مدة التوصيل القياسي.');
+                            return;
+                          }
+                          try {
+                            await adminUpsertShippingZone(employee, {
+                              nameAr: c.nameAr,
+                              nameEn: c.nameEn,
+                              regionGroup: 'international',
+                              countryCode: c.code,
+                              feeUsd: customZoneForm.feeUsd,
+                              expressFeeUsd: customZoneForm.expressFeeUsd,
+                              freeShippingThresholdUsd: customZoneForm.freeShippingThresholdUsd || null,
+                              estimatedDaysTextAr: customZoneForm.estimatedDaysTextAr,
+                              estimatedDaysTextEn: customZoneForm.estimatedDaysTextEn,
+                              expressDaysTextAr: customZoneForm.expressDaysTextAr,
+                              expressDaysTextEn: customZoneForm.expressDaysTextEn,
+                              isActive: true,
+                            });
+                            await Promise.all([loadAll(), refreshCatalog()]);
+                            pushToast('success', `تم حفظ تسعيرة الشحن المخصصة لدولة ${c.nameAr}.`);
+                          } catch (err) {
+                            pushToast('error', err instanceof Error ? err.message : 'تعذر حفظ التسعيرة.');
+                          }
+                        }}
+                        className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-3"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Plus className="w-4 h-4 text-[#5B148C]" />
+                          <h3 className="font-display text-base font-bold">تخصيص سعر ومدة الشحن لدولة محددة</h3>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                          <div>
+                            <label className="block text-[11px] text-[#64748B] mb-1">الدولة</label>
+                            <select
+                              value={customZoneForm.countryCode}
+                              onChange={(e) => setCustomZoneForm({ ...customZoneForm, countryCode: e.target.value })}
+                              className="w-full h-9 px-2.5 rounded-lg border border-[#E2E8F0] text-xs"
                             >
-                              +$1
-                            </button>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await adminUpdateZone(employee, z, Math.max(0, z.feeUsd - 1), z.freeShippingThresholdUsd ?? null, z.isActive);
-                                await Promise.all([loadAll(), refreshCatalog()]);
-                              }}
-                              className="px-2 py-1 border border-[#E2E8F0] rounded"
-                            >
-                              -$1
-                            </button>
+                              {WORLD_COUNTRIES.map((wc) => (
+                                <option key={wc.code} value={wc.code}>
+                                  {wc.nameAr} ({wc.code})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-[11px] text-[#64748B] mb-1">حد الشحن المجاني ($)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={customZoneForm.freeShippingThresholdUsd}
+                              onChange={(e) => setCustomZoneForm({ ...customZoneForm, freeShippingThresholdUsd: Number(e.target.value) })}
+                              className="w-full h-9 px-2.5 rounded-lg border border-[#E2E8F0] font-mono text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] text-[#64748B] mb-1">رسوم الشحن القياسي ($)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.5"
+                              value={customZoneForm.feeUsd}
+                              onChange={(e) => setCustomZoneForm({ ...customZoneForm, feeUsd: Number(e.target.value) })}
+                              className="w-full h-9 px-2.5 rounded-lg border border-[#E2E8F0] font-mono text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] text-[#64748B] mb-1">رسوم الشحن السريع ($)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.5"
+                              value={customZoneForm.expressFeeUsd}
+                              onChange={(e) => setCustomZoneForm({ ...customZoneForm, expressFeeUsd: Number(e.target.value) })}
+                              className="w-full h-9 px-2.5 rounded-lg border border-[#E2E8F0] font-mono text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] text-[#64748B] mb-1">مدة التوصيل القياسي (AR)</label>
+                            <input
+                              required
+                              minLength={2}
+                              value={customZoneForm.estimatedDaysTextAr}
+                              onChange={(e) => setCustomZoneForm({ ...customZoneForm, estimatedDaysTextAr: e.target.value })}
+                              className="w-full h-9 px-2.5 rounded-lg border border-[#E2E8F0] text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] text-[#64748B] mb-1">مدة التوصيل السريع (AR)</label>
+                            <input
+                              required
+                              minLength={2}
+                              value={customZoneForm.expressDaysTextAr}
+                              onChange={(e) => setCustomZoneForm({ ...customZoneForm, expressDaysTextAr: e.target.value })}
+                              className="w-full h-9 px-2.5 rounded-lg border border-[#E2E8F0] text-xs"
+                            />
                           </div>
                         </div>
-                      ))}
-                    </div>
+                        <button
+                          type="submit"
+                          className="px-4 h-9 rounded-lg bg-[#5B148C] text-white text-xs font-semibold"
+                        >
+                          حفظ تسعيرة الدولة
+                        </button>
+                      </form>
+                    )}
                   </div>
 
                   {hasPermission(employee.roleId, 'settings.manage') && (
@@ -1439,14 +1768,14 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
                       onSubmit={async (e) => {
                         e.preventDefault();
                         try {
-                          await adminSaveSettings(employee, settingsDraft);
+                          await adminSaveSettings(employee, { ...settingsDraft, codEnabled: false });
                           await refreshCatalog();
                           pushToast('success', 'تم حفظ إعدادات المتجر وسعر الصرف.');
                         } catch (err) {
                           pushToast('error', err instanceof Error ? err.message : 'تعذر حفظ الإعدادات.');
                         }
                       }}
-                      className="lg:col-span-6 bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-3"
+                      className="lg:col-span-5 bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-3"
                     >
                       <div className="flex items-center gap-2">
                         <Settings className="w-4 h-4 text-[#5B148C]" />
@@ -1479,28 +1808,16 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
                           <span>مزامنة الآن</span>
                         </button>
                       </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-[11px] text-[#64748B] mb-1">السعر الاحتياطي في القاعدة (1$ بالشيكل)</label>
-                          <input
-                            type="number"
-                            step="0.001"
-                            min="1"
-                            value={settingsDraft.usdToIlsRate}
-                            onChange={(e) => setSettingsDraft({ ...settingsDraft, usdToIlsRate: Number(e.target.value) })}
-                            className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-mono"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] text-[#64748B] mb-1">سقف الدفع عند الاستلام للضيف ($)</label>
-                          <input
-                            type="number"
-                            min="0"
-                            value={settingsDraft.maxGuestCodUsd}
-                            onChange={(e) => setSettingsDraft({ ...settingsDraft, maxGuestCodUsd: Number(e.target.value) })}
-                            className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-mono"
-                          />
-                        </div>
+                      <div>
+                        <label className="block text-[11px] text-[#64748B] mb-1">السعر الاحتياطي في القاعدة (1$ بالشيكل)</label>
+                        <input
+                          type="number"
+                          step="0.001"
+                          min="1"
+                          value={settingsDraft.usdToIlsRate}
+                          onChange={(e) => setSettingsDraft({ ...settingsDraft, usdToIlsRate: Number(e.target.value) })}
+                          className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-mono"
+                        />
                       </div>
                       <div>
                         <label className="block text-[11px] text-[#64748B] mb-1">رقم الهاتف / واتساب</label>
@@ -1644,13 +1961,18 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
                             <button
                               type="button"
                               onClick={async () => {
-                                await adminUpdateEmployee(
-                                  employee,
-                                  emp,
-                                  emp.roleId,
-                                  emp.status === 'active' ? 'suspended' : 'active'
-                                );
-                                await loadAll();
+                                try {
+                                  await adminUpdateEmployee(
+                                    employee,
+                                    emp,
+                                    emp.roleId,
+                                    emp.status === 'active' ? 'suspended' : 'active'
+                                  );
+                                  await loadAll();
+                                  pushToast('success', 'تم تحديث حالة الموظف.');
+                                } catch (err) {
+                                  pushToast('error', err instanceof Error ? err.message : 'تعذر تحديث حساب الموظف.');
+                                }
                               }}
                               className="font-semibold text-[#5B148C] hover:underline"
                             >
@@ -1699,6 +2021,52 @@ export default function AdminDashboard({ onNavigate }: { onNavigate: (path: stri
           )}
         </main>
       </div>
+
+      {/* Transfer Proof Modal */}
+      {previewProofOrder && previewProofOrder.paymentProofDataUrl && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="bg-white rounded-xl max-w-lg w-full p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
+              <div>
+                <p className="font-bold text-sm text-[#0F172A]">
+                  إثبات تحويل الطلب {previewProofOrder.orderNumber}
+                </p>
+                <p dir="ltr" className="text-xs font-mono text-[#64748B]">
+                  {previewProofOrder.transactionHash}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewProofOrder(null)}
+                className="p-1.5 rounded-lg hover:bg-[#F1F5F9]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {previewProofOrder.paymentProofDataUrl.startsWith('data:image/') ? (
+              <img
+                src={previewProofOrder.paymentProofDataUrl}
+                alt="Transfer proof"
+                className="w-full max-h-[65vh] object-contain rounded-lg border border-[#E2E8F0]"
+              />
+            ) : (
+              <div className="p-6 text-center space-y-3 bg-[#F8FAFC] rounded-lg">
+                <p className="text-xs text-[#475569]">
+                  {previewProofOrder.paymentProofName || 'ملف مرفق'}
+                </p>
+                <a
+                  href={previewProofOrder.paymentProofDataUrl}
+                  download={previewProofOrder.paymentProofName || 'transfer-proof'}
+                  className="inline-flex items-center gap-1.5 px-4 h-9 rounded-lg bg-[#5B148C] text-white text-xs font-semibold"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>تنزيل الإثبات</span>
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

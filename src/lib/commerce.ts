@@ -3,6 +3,7 @@ import type {
   OrderStatus,
   Permission,
   Product,
+  ShippingOptionSpeed,
   ShippingZone,
   StaffRoleId,
 } from '../types/store';
@@ -60,17 +61,29 @@ export function calculateCouponDiscount(
 
 export function calculateShippingFee(
   subtotalAfterDiscount: number,
-  zone: ShippingZone | null
+  zone: ShippingZone | null,
+  shippingOption: ShippingOptionSpeed = 'standard'
 ): number {
   if (!zone) return 0;
-  if (
+  const standardFee = roundMoney(zone.feeUsd);
+  const expressFee =
+    zone.expressFeeUsd != null && zone.expressFeeUsd >= 0
+      ? roundMoney(zone.expressFeeUsd)
+      : roundMoney(standardFee + 10);
+
+  const qualifiesForFreeStandard =
     zone.freeShippingThresholdUsd != null &&
     zone.freeShippingThresholdUsd > 0 &&
-    subtotalAfterDiscount >= zone.freeShippingThresholdUsd
-  ) {
-    return 0;
+    subtotalAfterDiscount >= zone.freeShippingThresholdUsd;
+
+  if (shippingOption === 'express') {
+    if (qualifiesForFreeStandard) {
+      return roundMoney(Math.max(0, expressFee - standardFee));
+    }
+    return expressFee;
   }
-  return roundMoney(zone.feeUsd);
+
+  return qualifiesForFreeStandard ? 0 : standardFee;
 }
 
 export function calculateOrderTotals(params: {
@@ -78,6 +91,7 @@ export function calculateOrderTotals(params: {
   coupon: Coupon | null;
   zone: ShippingZone | null;
   usdToIlsRate: number;
+  shippingOption?: ShippingOptionSpeed;
 }) {
   const subtotalUsd = roundMoney(
     params.items.reduce((acc, item) => acc + item.unitPriceUsd * item.quantity, 0)
@@ -87,7 +101,11 @@ export function calculateOrderTotals(params: {
     params.coupon
   );
   const netAfterDiscount = roundMoney(Math.max(0, subtotalUsd - discountUsd));
-  const shippingFeeUsd = calculateShippingFee(netAfterDiscount, params.zone);
+  const shippingFeeUsd = calculateShippingFee(
+    netAfterDiscount,
+    params.zone,
+    params.shippingOption || 'standard'
+  );
   const grandTotalUsd = roundMoney(netAfterDiscount + shippingFeeUsd);
   const estimatedTotalIls = Math.round(grandTotalUsd * params.usdToIlsRate);
 

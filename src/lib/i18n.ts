@@ -166,14 +166,36 @@ export interface StoreTranslations {
     recipientSection: string;
     fullName: string;
     phone: string;
+    dialCodeLabel: string;
+    phoneHint: string;
     email: string;
+    countryLabel: string;
+    countrySearchPlaceholder: string;
+    arabGulfGroup: string;
+    restWorldGroup: string;
     zone: string;
+    shippingSpeedLabel: string;
+    standardShipping: string;
+    expressShipping: string;
     city: string;
+    cityOtherOption: string;
+    cityCustomPlaceholder: string;
     area: string;
     landmark: string;
     paymentTitle: string;
-    cod: string;
-    codDesc: string;
+    cryptoPay: string;
+    cryptoDesc: string;
+    cryptoSelectWallet: string;
+    copyAddress: string;
+    copiedAddress: string;
+    scanQrHint: string;
+    txHashLabel: string;
+    txHashPlaceholder: string;
+    proofUploadLabel: string;
+    proofUploadBtn: string;
+    proofAttached: string;
+    proofRemove: string;
+    verificationNotice: string;
     bankTransfer: string;
     bankDesc: string;
     bankRefLabel: string;
@@ -183,6 +205,7 @@ export interface StoreTranslations {
     shipping: string;
     grandTotal: string;
     ilsGuide: string;
+    localGuide: string;
     confirmOrder: string;
     submittingOrder: string;
     atomicNotice: string;
@@ -354,8 +377,8 @@ const AR_DICT: StoreTranslations = {
     trackYourOrder: 'تتبع طلبك',
     trustDeliveryTitle: 'التوصيل لكافة أنحاء العالم',
     trustDeliveryDesc: 'شحن سريع وموثوق لجميع الدول والوجهات',
-    trustCodTitle: 'خيارات دفع مرنة',
-    trustCodDesc: 'الدفع عند الاستلام أو عبر التحويل البنكي',
+    trustCodTitle: 'دفع بالعملات الرقمية والتحويل',
+    trustCodDesc: 'تحويل آمن بالكريبتو (BTC · USDT · BNB) أو تحويل بنكي',
     trustSafeTitle: 'شراء آمن كضيف أو مسجل',
     trustSafeDesc: 'دخول سريع عبر Google أو البريد',
     trustReturnsTitle: 'سياسة استبدال واضحة',
@@ -397,7 +420,7 @@ const AR_DICT: StoreTranslations = {
     freeShipping: 'شحن مجاني',
     deliveryPolicyLabel: 'الشحن المجاني ووسائل الدفع:',
     freeAbove: 'مجاني فوق',
-    codOrBank: 'الدفع عند الاستلام أو تحويل بنكي',
+    codOrBank: 'العملات الرقمية (Crypto) أو تحويل بنكي',
     shippingNotice:
       'نوفر خدمة التوصيل السريع إلى كافة أنحاء العالم، مع عرض تفاصيل وتكلفة الشحن بوضوح قبل تأكيد الطلب.',
     colorsAvailable: 'الألوان المتاحة',
@@ -454,7 +477,7 @@ const AR_DICT: StoreTranslations = {
     emptyDesc: 'أضف منتجاتك المفضلة للبدء بإتمام الطلب.',
     browseProducts: 'تصفح المنتجات',
     subtotal: 'المجموع الفرعي',
-    ilsEstimate: 'المعادل التقديري عند الاستلام',
+    ilsEstimate: 'المعادل الاسترشادي بعملتك',
     viewCart: 'عرض السلة',
     checkout: 'إتمام الطلب',
     orderSummary: 'ملخص الطلب',
@@ -474,26 +497,49 @@ const AR_DICT: StoreTranslations = {
     recipientSection: 'بيانات المستلم وعنوان التوصيل العالمي',
     fullName: 'الاسم الكامل *',
     phone: 'رقم الهاتف / واتساب *',
+    dialCodeLabel: 'مفتاح الدولة',
+    phoneHint: 'أدخل رقم الهاتف بصيغة دولية مع مفتاح الدولة (مثال: +966501234567 أو +970599123456).',
     email: 'البريد الإلكتروني (لإشعارات الطلب)',
-    zone: 'الوجهة / منطقة الشحن *',
-    city: 'المدينة / الولاية *',
+    countryLabel: 'دولة الوجهة *',
+    countrySearchPlaceholder: 'ابحث عن الدولة بالاسم أو الرمز...',
+    arabGulfGroup: 'الدول العربية والخليج العربي',
+    restWorldGroup: 'باقي دول العالم',
+    zone: 'دولة الوجهة / منطقة الشحن *',
+    shippingSpeedLabel: 'خيار الشحن وسرعة التوصيل *',
+    standardShipping: 'الشحن الدولي القياسي',
+    expressShipping: 'الشحن الدولي السريع (أولوية)',
+    city: 'المدينة التابعة للدولة المختارة *',
+    cityOtherOption: 'مدينة أخرى (إدخال يدوي)',
+    cityCustomPlaceholder: 'اكتب اسم المدينة أو الولاية...',
     area: 'الحي / الشارع / الرمز البريدي *',
     landmark: 'أقرب معلم واضح *',
     paymentTitle: 'طريقة الدفع',
-    cod: 'الدفع عند الاستلام (COD)',
-    codDesc: 'ادفع نقداً للمندوب',
-    bankTransfer: 'تحويل بنكي / محفظة محلية',
-    bankDesc: 'تأكيد فوري برقم المرجع البنكي',
+    cryptoPay: 'الدفع عبر العملات الرقمية (Crypto Payment)',
+    cryptoDesc: 'تحويل مباشر بالعملات الرقمية (BTC · USDT TRC20 · BNB BEP20)',
+    cryptoSelectWallet: 'اختر الشبكة والمحفظة للتحويل:',
+    copyAddress: 'نسخ العنوان',
+    copiedAddress: 'تم النسخ ✓',
+    scanQrHint: 'امسح رمز QR من محفظتك لتحويل المبلغ بدقة',
+    txHashLabel: 'رقم المعاملة (Transaction Hash) *',
+    txHashPlaceholder: 'ألصق رقم المعاملة (TxHash) بعد إتمام التحويل...',
+    proofUploadLabel: 'إرفاق إثبات التحويل (صورة الشاشة / الإيصال — اختياري)',
+    proofUploadBtn: 'اختيار ملف إثبات التحويل',
+    proofAttached: 'تم إرفاق الإثبات',
+    proofRemove: 'إزالة',
+    verificationNotice: 'تنبيه هام: لا يتم تأكيد الدفع تلقائياً، وسيبقى الطلب بانتظار المراجعة حتى التحقق الفعلي من وصول التحويل.',
+    bankTransfer: 'تحويل بنكي دولي',
+    bankDesc: 'تأكيد الطلب بعد التحقق من وصول الحوالة',
     bankRefLabel: 'رقم مرجع التحويل أو اسم الحساب المحوّل *',
     couponCode: 'كود الخصم',
     subtotal: 'المجموع الفرعي',
     discount: 'الخصم',
-    shipping: 'التوصيل',
+    shipping: 'تكلفة الشحن',
     grandTotal: 'الإجمالي النهائي',
     ilsGuide: 'المعادل الاسترشادي بالشيكل',
-    confirmOrder: 'تأكيد وإرسال الطلب',
-    submittingOrder: 'جاري تأكيد الطلب...',
-    atomicNotice: 'يتم التحقق من الأسعار والمخزون ذرياً لحظة تأكيد الطلب',
+    localGuide: 'المعادل بعملة وجهتك',
+    confirmOrder: 'إرسال الطلب للمراجعة والتحقق',
+    submittingOrder: 'جاري إرسال الطلب...',
+    atomicNotice: 'يتم التحقق من الأسعار والمخزون ذرياً، ولا يُعتمد الدفع إلا بعد تأكيد وصول التحويل',
     emptyCartTitle: 'لا توجد منتجات في السلة لإتمام الطلب',
     emptyCartDesc: 'أضف منتجات للسلة أولاً ثم انتقل لإتمام الطلب.',
   },
@@ -675,8 +721,8 @@ const EN_DICT: StoreTranslations = {
     trackYourOrder: 'Track Order',
     trustDeliveryTitle: 'Worldwide Delivery',
     trustDeliveryDesc: 'Fast & reliable shipping to all countries',
-    trustCodTitle: 'Flexible Payment Options',
-    trustCodDesc: 'Cash on delivery or bank transfer',
+    trustCodTitle: 'Crypto & Bank Payments',
+    trustCodDesc: 'Pay securely via Crypto (BTC · USDT · BNB) or bank transfer',
     trustSafeTitle: 'Guest or Account Checkout',
     trustSafeDesc: 'Fast sign-in via Google or email',
     trustReturnsTitle: 'Clear Return Policy',
@@ -718,7 +764,7 @@ const EN_DICT: StoreTranslations = {
     freeShipping: 'Free Shipping',
     deliveryPolicyLabel: 'Free shipping & payment:',
     freeAbove: 'Free above',
-    codOrBank: 'Cash on Delivery or Bank Transfer',
+    codOrBank: 'Crypto Payment (BTC / USDT / BNB) or Bank Transfer',
     shippingNotice:
       'We provide fast delivery worldwide, with shipping details and costs clearly displayed before order confirmation.',
     colorsAvailable: 'Available Colors',
@@ -775,7 +821,7 @@ const EN_DICT: StoreTranslations = {
     emptyDesc: 'Add your favorite items to start checking out.',
     browseProducts: 'Browse Products',
     subtotal: 'Subtotal',
-    ilsEstimate: 'Estimated upon delivery',
+    ilsEstimate: 'Estimated in local currency',
     viewCart: 'View Cart',
     checkout: 'Checkout',
     orderSummary: 'Order Summary',
@@ -795,26 +841,49 @@ const EN_DICT: StoreTranslations = {
     recipientSection: 'Recipient & Worldwide Delivery Address',
     fullName: 'Full Name *',
     phone: 'Phone / WhatsApp *',
+    dialCodeLabel: 'Code',
+    phoneHint: 'Enter international format with country dial code (e.g. +966501234567 or +447911123456).',
     email: 'Email (Order updates)',
-    zone: 'Shipping Destination / Zone *',
+    countryLabel: 'Destination Country *',
+    countrySearchPlaceholder: 'Search country name or dial code...',
+    arabGulfGroup: 'Arab & Gulf Countries',
+    restWorldGroup: 'Rest of the World',
+    zone: 'Destination Country / Shipping Zone *',
+    shippingSpeedLabel: 'Shipping Option & Speed *',
+    standardShipping: 'Standard International Shipping',
+    expressShipping: 'Express Priority Shipping',
     city: 'City / State *',
+    cityOtherOption: 'Other city (enter manually)',
+    cityCustomPlaceholder: 'Type your city or state name...',
     area: 'Street / Neighborhood / Postal Code *',
     landmark: 'Nearest Landmark *',
     paymentTitle: 'Payment Method',
-    cod: 'Cash on Delivery (COD)',
-    codDesc: 'Pay courier upon arrival',
-    bankTransfer: 'Bank Transfer / Wallet',
-    bankDesc: 'Confirm with transfer reference',
+    cryptoPay: 'Cryptocurrency Payment (Crypto)',
+    cryptoDesc: 'Direct transfer to store wallet (BTC · USDT TRC20 · BNB BEP20)',
+    cryptoSelectWallet: 'Choose network & wallet address:',
+    copyAddress: 'Copy Address',
+    copiedAddress: 'Copied ✓',
+    scanQrHint: 'Scan QR code from your crypto wallet',
+    txHashLabel: 'Transaction Hash (TxID) *',
+    txHashPlaceholder: 'Paste your Transaction Hash after completing the transfer...',
+    proofUploadLabel: 'Attach Transfer Proof (Screenshot / Receipt — Optional)',
+    proofUploadBtn: 'Upload Transfer Proof',
+    proofAttached: 'Proof attached',
+    proofRemove: 'Remove',
+    verificationNotice: 'Important: Payment is not confirmed automatically; orders remain pending until the incoming transfer is verified.',
+    bankTransfer: 'International Bank Transfer',
+    bankDesc: 'Verified once incoming wire transfer arrives',
     bankRefLabel: 'Transfer reference number or sender name *',
     couponCode: 'Coupon Code',
     subtotal: 'Subtotal',
     discount: 'Discount',
-    shipping: 'Shipping',
+    shipping: 'Shipping Fee',
     grandTotal: 'Grand Total',
     ilsGuide: 'Estimated ILS equivalent',
-    confirmOrder: 'Confirm & Place Order',
-    submittingOrder: 'Placing order...',
-    atomicNotice: 'Prices & stock are verified atomically at checkout',
+    localGuide: 'Destination currency estimate',
+    confirmOrder: 'Submit Order for Verification',
+    submittingOrder: 'Submitting order...',
+    atomicNotice: 'Prices & stock are verified atomically; payment is confirmed after transfer verification',
     emptyCartTitle: 'Your cart is empty',
     emptyCartDesc: 'Add items to your cart before checking out.',
   },
@@ -996,7 +1065,8 @@ const FR_DICT: StoreTranslations = {
     trackYourOrder: 'Suivre ma commande',
     trustDeliveryTitle: 'Livraison mondiale',
     trustDeliveryDesc: 'Expédition rapide et fiable vers tous les pays',
-    trustCodTitle: 'Paiement flexible',
+    trustCodTitle: 'Paiement Crypto & Bancaire',
+    trustCodDesc: 'Paiement sécurisé par Crypto (BTC · USDT · BNB) ou virement bancaire',
     trustSafeTitle: 'Achat sécurisé',
     trustReturnsTitle: 'Échange sous 7 jours',
     featuredTitle: 'Collection sélectionnée',
@@ -1015,6 +1085,7 @@ const FR_DICT: StoreTranslations = {
     deliveryTitle: 'Livraison dans le monde entier',
     deliverySelectLabel: 'Choisissez votre destination pour estimer les frais et délais :',
     deliveryCostLabel: 'Frais de livraison :',
+    codOrBank: 'Cryptomonnaie (BTC / USDT / BNB) ou Virement Bancaire',
     shippingNotice:
       'Nous assurons une livraison rapide partout dans le monde, avec les détails et le coût d’expédition clairement affichés avant la confirmation de la commande.',
     colorsAvailable: 'Couleurs disponibles',
@@ -1060,7 +1131,7 @@ const FR_DICT: StoreTranslations = {
     ...EN_DICT.checkout,
     title: 'Finaliser la commande',
     quickGoogle: 'Connexion rapide Google',
-    confirmOrder: 'Confirmer la commande',
+    confirmOrder: 'Envoyer la commande pour vérification',
   },
   auth: {
     ...EN_DICT.auth,
@@ -1142,6 +1213,8 @@ const TR_DICT: StoreTranslations = {
     trackYourOrder: 'Siparişi Takip Et',
     trustDeliveryTitle: 'Dünya Çapında Teslimat',
     trustDeliveryDesc: 'Tüm ülkelere hızlı ve güvenilir kargo',
+    trustCodTitle: 'Kripto ve Banka Ödemesi',
+    trustCodDesc: 'Kripto (BTC · USDT · BNB) veya banka havalesi ile güvenli ödeme',
     featuredTitle: 'Öne Çıkan Koleksiyon',
     allTab: 'Tümü',
     viewAllProducts: 'Tüm Ürünleri Gör',
@@ -1156,6 +1229,7 @@ const TR_DICT: StoreTranslations = {
     buyNow: 'Hemen Al',
     deliveryTitle: 'Dünya Çapında Teslimat Hesaplayıcı',
     deliverySelectLabel: 'Kargo ücreti ve süresi için bölgenizi seçin:',
+    codOrBank: 'Kripto Para (BTC / USDT / BNB) veya Banka Havalesi',
     shippingNotice:
       'Sipariş onayından önce kargo detayları ve maliyetleri açıkça gösterilerek dünyanın her yerine hızlı teslimat sağlıyoruz.',
     colorsAvailable: 'Mevcut Renkler',
@@ -1253,6 +1327,8 @@ const ES_DICT: StoreTranslations = {
     trackYourOrder: 'Rastrear Pedido',
     trustDeliveryTitle: 'Envíos a todo el mundo',
     trustDeliveryDesc: 'Entrega rápida y segura a todos los países',
+    trustCodTitle: 'Pago Cripto y Bancario',
+    trustCodDesc: 'Pago seguro con Cripto (BTC · USDT · BNB) o transferencia bancaria',
     featuredTitle: 'Colección Destacada',
     allTab: 'Todos',
     viewAllProducts: 'Ver todos los productos',
@@ -1267,6 +1343,7 @@ const ES_DICT: StoreTranslations = {
     buyNow: 'Comprar Ahora',
     deliveryTitle: 'Envíos a todo el mundo',
     deliverySelectLabel: 'Selecciona tu destino para calcular el costo y tiempo de envío:',
+    codOrBank: 'Criptomonedas (BTC / USDT / BNB) o Transferencia Bancaria',
     shippingNotice:
       'Ofrecemos entrega rápida a todo el mundo, mostrando claramente los detalles y el costo del envío antes de confirmar el pedido.',
     colorsAvailable: 'Colores Disponibles',
@@ -1364,6 +1441,8 @@ const DE_DICT: StoreTranslations = {
     trackYourOrder: 'Bestellung verfolgen',
     trustDeliveryTitle: 'Weltweiter Versand',
     trustDeliveryDesc: 'Schnelle und zuverlässige Lieferung in alle Länder',
+    trustCodTitle: 'Krypto- & Bankzahlung',
+    trustCodDesc: 'Sichere Zahlung per Krypto (BTC · USDT · BNB) oder Banküberweisung',
     featuredTitle: 'Ausgewählte Kollektion',
     allTab: 'Alle',
     viewAllProducts: 'Alle Produkte anzeigen',
@@ -1378,6 +1457,7 @@ const DE_DICT: StoreTranslations = {
     buyNow: 'Jetzt kaufen',
     deliveryTitle: 'Weltweiter Versandkostenrechner',
     deliverySelectLabel: 'Wählen Sie Ihr Ziel für Versandkosten und Lieferzeit:',
+    codOrBank: 'Kryptowährung (BTC / USDT / BNB) oder Banküberweisung',
     shippingNotice:
       'Wir bieten weltweiten Expressversand und zeigen Versanddetails sowie -kosten vor der Bestellbestätigung transparent an.',
     colorsAvailable: 'Verfügbare Farben',

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ShieldCheck, Truck, RefreshCw, Banknote } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, Truck, RefreshCw, Coins } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../context/CatalogContext';
 import { useLocale } from '../context/LocaleContext';
@@ -81,7 +81,7 @@ export function HomePage({ onNavigate }: { onNavigate: (path: string) => void })
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <Banknote className="w-5 h-5 text-[#5B148C] shrink-0 mt-0.5" />
+              <Coins className="w-5 h-5 text-[#5B148C] shrink-0 mt-0.5" />
               <div>
                 <p className="text-sm font-semibold text-[#15111E]">{t.home.trustCodTitle}</p>
                 <p className="text-xs text-[#5A546B]">{t.home.trustCodDesc}</p>
